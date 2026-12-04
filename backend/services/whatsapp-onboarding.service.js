@@ -114,10 +114,18 @@ export async function handleIncomingMessage({ from, body, messageId = null }) {
       const pendingSnap = await db.collection("bookings").where("crewId", "==", id).get();
       const pending = pendingSnap.docs
         .map((d) => ({ id: d.id, ...d.data() }))
-        .filter((b) => b.status === "pending")
+        .filter((b) => b.status === "pending" && !(b.responseDeadline && new Date(b.responseDeadline).getTime() < Date.now()))
         .sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
       if (pending.length > 0) {
-        const res = await crewService.respond({ id, phone }, pending[0].id, isYesReply ? "accepted" : "declined", "whatsapp");
+        let res;
+        try {
+          res = await crewService.respond({ id, phone }, pending[0].id, isYesReply ? "accepted" : "declined", "whatsapp");
+        } catch (err) {
+          // Expired / already answered between read and write: tell the crew instead of failing the webhook.
+          const sorry = "This request is no longer open (it expired or was already answered). Open CrewHive to see your current requests: https://crewhive.in";
+          await whatsAppAdapter.sendText(phone, sorry);
+          return { status: "booking_response_failed", bookingId: pending[0].id, reason: err?.code || err?.message || "error" };
+        }
         const ack = isYesReply
           ? `✅ Confirmed! We let ${pending[0].recruiterName || "the recruiter"} know you are available for ${pending[0].workType || "this gig"} on ${pending[0].date}.`
           : `Noted — we updated ${pending[0].recruiterName || "the recruiter"} that you're busy for ${pending[0].date}.`;

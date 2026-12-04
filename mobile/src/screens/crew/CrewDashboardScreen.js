@@ -1,6 +1,6 @@
 /**
  * apps/mobile/src/screens/crew/CrewDashboardScreen.js
- * Master dashboard for Kerala AV technicians: 18h availability, inquiries, profile completeness.
+ * Master dashboard for Kerala AV technicians: 7-day availability, inquiries, profile completeness.
  */
 
 import React, { useState, useEffect, useCallback } from "react";

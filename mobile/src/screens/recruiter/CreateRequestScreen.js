@@ -254,8 +254,8 @@ export function CreateRequestScreen({ navigation, route, language, onToggleLangu
           </View>
           <Text style={styles.capDesc}>
             {isMl
-              ? `അനാവശ്യ മെസ്സേജുകൾ ഒഴിവാക്കാൻ, ${location}-ലെ ഈ വിഭാഗത്തിലുള്ള പരമാവധി 10 സാങ്കേതിക പ്രവർത്തകർക്ക് മാത്രമേ ഈ അന്വേഷണം അയയ്ക്കൂ.`
-              : `To protect working crew from broadcast spam, this inquiry pings a maximum of 10 relevant, verified technicians matching this craft in ${location}.`}
+              ? `അനാവശ്യ മെസ്സേജുകൾ ഒഴിവാക്കാൻ, ${location}-ലെ ഈ വിഭാഗത്തിലുള്ള പരമാവധി 10 സാങ്കേതിക പ്രവർത്തകർക്ക് മാത്രമേ ഈ അന്വേഷണം അയയ്ക്കൂ (സൗജന്യ പ്ലാൻ; ട്രയൽ/പെയ്ഡ് പ്ലാനുകളിൽ കൂടുതൽ).`
+              : `To protect working crew from broadcast spam, this inquiry pings a maximum of 10 relevant, verified technicians matching this craft in ${location} (free plan; trial and paid plans allow more).`}
           </Text>
         </Card>
 

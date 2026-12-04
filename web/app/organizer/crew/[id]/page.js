@@ -29,7 +29,7 @@ import { formatDate } from "@/utils/formatting";
 import { USER_ROLES } from "@/utils/constants";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import DatePicker from "@/components/DatePicker";
+import DatePicker, { localToday } from "@/components/DatePicker";
 import {
   MapPin,
   Clock,
@@ -400,6 +400,10 @@ export default function CrewProfilePage({ params }) {
 
   const handleContact = async (channel) => {
     if (!crewId || contactLoading) return;
+    // Open the tab synchronously inside the click; Safari/iOS block window.open after an await.
+    const waWin = channel === "whatsapp" ? window.open("", "_blank") : null;
+    if (waWin) waWin.opener = null;
+    let opened = false;
     setContactLoading(true);
     try {
       const res = await apiFetch(`/api/crew/contact?id=${encodeURIComponent(crewId)}`);
@@ -417,13 +421,17 @@ export default function CrewProfilePage({ params }) {
         const msg = encodeURIComponent(
           `Hello ${crew?.name || "there"}, I found your profile on CrewHive and would like to check your availability for an upcoming gig.`
         );
-        window.open(`https://wa.me/${digitsOnly}?text=${msg}`, "_blank", "noopener,noreferrer");
+        const url = `https://wa.me/${digitsOnly}?text=${msg}`;
+        if (waWin) waWin.location.href = url;
+        else window.location.href = url; // popup blocked entirely: navigate this tab instead
+        opened = true;
       } else {
         window.location.href = `tel:+${digitsOnly}`;
       }
     } catch {
       toast.error(isMalayalam ? "നെറ്റ്‌വർക്ക് പിശക്." : "Network error fetching contact info.");
     } finally {
+      if (waWin && !opened) waWin.close();
       setContactLoading(false);
     }
   };
@@ -866,7 +874,7 @@ export default function CrewProfilePage({ params }) {
                   </label>
                   <Input
                     type="date"
-                    min={new Date().toISOString().split("T")[0]}
+                    min={localToday()}
                     value={requestDate}
                     onChange={(e) => setRequestDate(e.target.value)}
                     className="bg-muted text-sm"
@@ -1143,8 +1151,8 @@ export default function CrewProfilePage({ params }) {
                     </label>
                     <DatePicker
                       value={holdDate}
-                      onChange={(d) => setHoldDate(typeof d === "string" ? d : d?.target?.value || "")}
-                      min={new Date().toISOString().split("T")[0]}
+                      onChange={(d) => { const v = typeof d === "string" ? d : d?.target?.value || ""; setHoldDate(v); if (holdEndDate && v && holdEndDate < v) setHoldEndDate(""); }}
+                      min={localToday()}
                       className="text-xs"
                     />
                   </div>
@@ -1155,7 +1163,7 @@ export default function CrewProfilePage({ params }) {
                     <DatePicker
                       value={holdEndDate}
                       onChange={(d) => setHoldEndDate(typeof d === "string" ? d : d?.target?.value || "")}
-                      min={holdDate || new Date().toISOString().split("T")[0]}
+                      min={holdDate || localToday()}
                       className="text-xs"
                     />
                   </div>

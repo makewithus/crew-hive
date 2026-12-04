@@ -16,6 +16,12 @@ const MONTHS = [
 
 const DAYS_SHORT = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
 
+// Local (device timezone) YYYY-MM-DD; toISOString() would give the UTC date, which is "yesterday" before 05:30 IST.
+export function localToday() {
+  const t = new Date();
+  return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
+}
+
 export default function DatePicker({
   value = "", // "YYYY-MM-DD"
   onChange,
@@ -175,10 +181,7 @@ export default function DatePicker({
     });
   }, [selectedDate]);
 
-  const todayStr = useMemo(() => {
-    const t = new Date();
-    return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
-  }, []);
+  const todayStr = useMemo(() => localToday(), []);
 
   return (
     <div ref={containerRef} className="relative w-full">

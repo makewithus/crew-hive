@@ -24,7 +24,7 @@ import { useLanguage } from "@/context/LanguageContext";
 import { USER_ROLES } from "@/utils/constants";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import DatePicker from "@/components/DatePicker";
+import DatePicker, { localToday } from "@/components/DatePicker";
 import {
   Calendar,
   Clock,
@@ -505,8 +505,8 @@ export default function OrganizerPrebookingsPage() {
                       </label>
                       <DatePicker
                         value={startDate}
-                        onChange={(d) => setStartDate(typeof d === "string" ? d : d?.target?.value || "")}
-                        min={new Date().toISOString().split("T")[0]}
+                        onChange={(d) => { const v = typeof d === "string" ? d : d?.target?.value || ""; setStartDate(v); if (endDate && v && endDate < v) setEndDate(""); }}
+                        min={localToday()}
                         className="text-xs"
                       />
                     </div>
@@ -517,7 +517,7 @@ export default function OrganizerPrebookingsPage() {
                       <DatePicker
                         value={endDate}
                         onChange={(d) => setEndDate(typeof d === "string" ? d : d?.target?.value || "")}
-                        min={startDate || new Date().toISOString().split("T")[0]}
+                        min={startDate || localToday()}
                         className="text-xs"
                       />
                     </div>

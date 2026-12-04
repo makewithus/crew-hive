@@ -32,8 +32,10 @@ const FRIENDLY_FIREBASE_ERRORS = {
 class MobileAuthService {
   cachedUser = null;
   _firebaseConfirmation = null;
+  _firebaseVerified = false;
 
   async sendOtp(phone, explicitDeviceId) {
+    this._firebaseVerified = false;
     if (rnfAuth) {
       try {
         this._firebaseConfirmation = await rnfAuth().signInWithPhoneNumber(phone);
@@ -60,19 +62,30 @@ class MobileAuthService {
 
   async verifyOtp(phone, otp) {
     let d;
-    if (this._firebaseConfirmation) {
-      const confirmation = this._firebaseConfirmation;
+    if (this._firebaseConfirmation || this._firebaseVerified) {
       let idToken = null;
       try {
-        const cred = await confirmation.confirm(String(otp).trim());
-        idToken = await cred.user.getIdToken();
-        this._firebaseConfirmation = null;
+        if (this._firebaseConfirmation) {
+          const cred = await this._firebaseConfirmation.confirm(String(otp).trim());
+          // The code is now consumed; remember we are signed in to Firebase so a retry re-uses the session.
+          this._firebaseConfirmation = null;
+          this._firebaseVerified = true;
+          idToken = await cred.user.getIdToken();
+        } else {
+          // Retry after the backend call failed (e.g. Render cold start): reuse the signed-in Firebase user.
+          idToken = await rnfAuth?.().currentUser?.getIdToken();
+          if (!idToken) {
+            this._firebaseVerified = false;
+            throw new ApiError(FRIENDLY_FIREBASE_ERRORS["auth/session-expired"], { status: 401, code: "auth/session-expired" });
+          }
+        }
       } catch (err) {
         if (err instanceof ApiError) throw err;
         const friendly = FRIENDLY_FIREBASE_ERRORS[err?.code] || err?.message || "Incorrect OTP. Please check and try again.";
         throw new ApiError(friendly, { status: 401, code: err?.code || "INVALID_OTP" });
       }
       d = await api.post("/auth/firebase-login", { idToken }, { auth: false });
+      this._firebaseVerified = false;
     } else {
       d = await api.post("/auth/otp/verify", { phone, otp }, { auth: false });
     }
@@ -104,6 +117,7 @@ class MobileAuthService {
 
   async signOut() {
     this._firebaseConfirmation = null;
+    this._firebaseVerified = false;
     await notificationHandler?.unregister?.().catch(() => {});
     try { await rnfAuth?.().signOut(); } catch {}
     try { await api.post("/auth/logout", {}); } catch { /* offline: still clear locally */ }

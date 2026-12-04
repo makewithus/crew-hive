@@ -228,7 +228,10 @@ export function RootNavigator({
           activeTab={currentScreenName}
           onSelectTab={(tabName) => {
             if (tabName !== currentScreenName) {
-              navigation.reset({ routes: [{ name: tabName }] });
+              // Keep the home dashboard underneath so header Back / Android Back return home instead of exiting.
+              navigation.reset({
+                routes: tabName === defaultScreen ? [{ name: tabName }] : [{ name: defaultScreen }, { name: tabName }],
+              });
             }
           }}
           role={currentUser?.role || "crew"}

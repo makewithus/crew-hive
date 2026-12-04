@@ -56,7 +56,7 @@ export const env = {
     devEcho:
       !(APP_ENV === "production" || process.env.NODE_ENV === "production") &&
       (process.env.OTP_DEV_ECHO === "true" || APP_ENV === "development"),
-    perPhoneMax: APP_ENV === "test" ? parseInt(process.env.OTP_MAX_PER_WINDOW || "5", 10) : parseInt(process.env.OTP_PER_PHONE_MAX || "5", 10),
+    perPhoneMax: APP_ENV === "test" ? parseInt(process.env.OTP_MAX_PER_WINDOW || "5", 10) : parseInt(process.env.OTP_PER_PHONE_MAX || "15", 10),
     perDeviceMax: APP_ENV === "test" ? 5 : parseInt(process.env.OTP_PER_DEVICE_MAX || "5", 10),
     perIpMax: APP_ENV === "test" ? 20 : parseInt(process.env.OTP_PER_IP_MAX || "60", 10),
     windowMs: 15 * 60 * 1000,

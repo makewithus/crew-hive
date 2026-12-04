@@ -36,19 +36,6 @@ export async function sendOtp(rawPhone, { ip, deviceId } = {}) {
   const limitRef = db.collection("otpLimits").doc(id);
   const codeRef = db.collection("otpCodes").doc(id);
   const now = Date.now();
-  const [prevLimit, prevCode] = await Promise.all([limitRef.get(), codeRef.get()]);
-  if (prevCode.exists) {
-    const c = prevCode.data();
-    if (now - (c.createdAt || 0) < COOLDOWN) {
-      throw Errors.rateLimited(`Please wait ${Math.ceil((COOLDOWN - (now - c.createdAt)) / 1000)}s before requesting another OTP.`);
-    }
-  }
-  let windowStart = now, sentCount = 0;
-  if (prevLimit.exists) {
-    const d = prevLimit.data();
-    if (now - (d.windowStart || 0) < env.otp.windowMs) { windowStart = d.windowStart; sentCount = d.sentCount || 0; }
-  }
-  if (sentCount >= env.otp.perPhoneMax) throw Errors.rateLimited("Too many OTP requests for this number. Try again later.");
 
   const isDevTestNumber = Boolean(
     !env.isProduction &&
@@ -58,8 +45,25 @@ export async function sendOtp(rawPhone, { ip, deviceId } = {}) {
     (!env.otp.testPhoneId || id === env.otp.testPhoneId)
   );
   const otp = isDevTestNumber ? env.otp.testOtp : String(crypto.randomInt(100000, 1000000));
-  await limitRef.set({ windowStart, sentCount: sentCount + 1, lastSentAt: now });
-  await codeRef.set({ hash: hashOtp(id, otp), createdAt: now, expiresAt: now + OTP_TTL, attempts: 0 });
+
+  // Read + check + write in one transaction so concurrent sends cannot slip past the cooldown or per-phone cap.
+  await db.runTransaction(async (tx) => {
+    const [prevLimit, prevCode] = await Promise.all([tx.get(limitRef), tx.get(codeRef)]);
+    if (prevCode.exists) {
+      const c = prevCode.data();
+      if (now - (c.createdAt || 0) < COOLDOWN) {
+        throw Errors.rateLimited(`Please wait ${Math.ceil((COOLDOWN - (now - c.createdAt)) / 1000)}s before requesting another OTP.`);
+      }
+    }
+    let windowStart = now, sentCount = 0;
+    if (prevLimit.exists) {
+      const d = prevLimit.data();
+      if (now - (d.windowStart || 0) < env.otp.windowMs) { windowStart = d.windowStart; sentCount = d.sentCount || 0; }
+    }
+    if (sentCount >= env.otp.perPhoneMax) throw Errors.rateLimited("Too many OTP requests for this number. Try again later.");
+    tx.set(limitRef, { windowStart, sentCount: sentCount + 1, lastSentAt: now });
+    tx.set(codeRef, { hash: hashOtp(id, otp), createdAt: now, expiresAt: now + OTP_TTL, attempts: 0 });
+  });
   let delivery = { delivered: true, channel: isDevTestNumber ? "test_bypass" : "sms" };
   if (!isDevTestNumber) {
     delivery = await deliverOtp(id, otp);

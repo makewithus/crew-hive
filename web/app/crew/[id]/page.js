@@ -42,7 +42,8 @@ const safeHttpUrl = (raw, handlePrefix = "") => {
 export default function PublicCrewProfilePage({ params }) {
   const { id: rawId } = use(params);
   const crewId = String(rawId || "").replace(/\D/g, "");
-  const { isAuthenticated, isOrganizer, isAdmin } = useAuth();
+  const { isAuthenticated, userRole, isAdmin } = useAuth();
+  const isOrganizer = userRole === "organizer" || userRole === "employer";
   const { isMalayalam } = useLanguage();
 
   const [crew, setCrew] = useState(null);

@@ -44,6 +44,21 @@ export const isValidIndianPhone = (phone) => {
 };
 
 // ─── Send OTP (via Express Backend) ───────────────────────────────────────────
+// Stable per-browser id so the backend's per-device OTP limit also applies to web (same as mobile's X-Device-Id).
+const getWebDeviceId = () => {
+  if (typeof window === "undefined") return null;
+  try {
+    let id = localStorage.getItem("crewhive_device_id");
+    if (!id) {
+      id = `web_${window.crypto?.randomUUID ? window.crypto.randomUUID() : `${Date.now()}_${Math.random().toString(36).slice(2)}`}`;
+      localStorage.setItem("crewhive_device_id", id);
+    }
+    return id;
+  } catch (_) {
+    return null;
+  }
+};
+
 export const sendOtp = async (fullPhone) => {
   if (!isValidPhone(fullPhone)) {
     return { success: false, error: "Invalid phone number format." };
@@ -60,9 +75,10 @@ export const sendOtp = async (fullPhone) => {
   }
 
   try {
+    const deviceId = getWebDeviceId();
     const res = await apiFetch("/api/auth/send-otp", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...(deviceId ? { "X-Device-Id": deviceId } : {}) },
       body: JSON.stringify({ phone: fullPhone }),
     });
     const data = await res.json().catch(() => ({}));

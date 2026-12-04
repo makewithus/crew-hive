@@ -27,7 +27,10 @@ whatsappRouter.post("/webhook", async (req, res, next) => {
       throw Errors.unauthorized("Invalid webhook signature");
     }
 
-    const id = req.body?.id || req.body?.messageId || req.body?.entry?.[0]?.id;
+    // Per-message id only: Meta's entry[0].id is the business account id (same for every message), so it must not be used.
+    const metaValue = req.body?.entry?.[0]?.changes?.[0]?.value;
+    const id = req.body?.id || req.body?.messageId || metaValue?.messages?.[0]?.id || metaValue?.statuses?.[0]?.id;
+    let dedupRef = null;
     if (id) {
       // Atomic idempotency: prevent replay attacks and concurrent duplicate processing
       const ref = getDb().collection("_webhook_dedup").doc(String(id).replace(/\//g, "_"));
@@ -39,6 +42,7 @@ whatsappRouter.post("/webhook", async (req, res, next) => {
         }
         throw dedupErr;
       }
+      dedupRef = ref;
     }
 
     // Extract sender and message body across MSG91 and standard formats
@@ -54,11 +58,17 @@ whatsappRouter.post("/webhook", async (req, res, next) => {
 
     let onboardingResult = null;
     if (sender && messageBody) {
-      onboardingResult = await handleIncomingMessage({
-        from: sender,
-        body: messageBody,
-        messageId: id,
-      });
+      try {
+        onboardingResult = await handleIncomingMessage({
+          from: sender,
+          body: messageBody,
+          messageId: id,
+        });
+      } catch (procErr) {
+        // Release the dedup marker so the provider's retry of this message is processed instead of dropped.
+        if (dedupRef) await dedupRef.delete().catch(() => {});
+        throw procErr;
+      }
     }
 
     // Record sanitized webhook delivery tracking
