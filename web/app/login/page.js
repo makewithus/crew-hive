@@ -12,12 +12,6 @@ import { AlertTriangle, CheckCircle2, Info, X, ChevronLeft, Phone, Clock } from 
 import { toast as sonnerToast } from "sonner";
 import { COUNTRIES, COUNTRY_CODES } from "@/utils/countries";
 
-// Numbers trusted as super admins client-side (fallback when server env vars not set)
-const clientSuperAdminNumbers = (process.env.NEXT_PUBLIC_ADMIN_PHONES || "")
-  .split(",")
-  .map((p) => p.trim().replace(/\D/g, ""))
-  .filter(Boolean);
-
 export default function LoginPage() {
   const router = useRouter();
   const { t, isMalayalam } = useLanguage();
@@ -144,12 +138,11 @@ export default function LoginPage() {
             );
 
       const role = userData.role === "employer" ? "organizer" : userData.role;
-      // Fallback: if server didn't recognise the role but number is in NEXT_PUBLIC_ADMIN_PHONES, treat as super_admin
-      const phoneDigits = (verifyResult.phone || verifyResult.user?.phoneNumber || "").replace(/\D/g, "");
-      const isSuperAdminPhone = clientSuperAdminNumbers.includes(phoneDigits);
 
-      if (role === "super_admin" || isSuperAdminPhone) {
+      if (role === "super_admin") {
         router.replace("/super-admin/dashboard");
+      } else if (role === "admin") {
+        router.replace("/admin/dashboard");
       } else if (role === "crew") {
         router.replace("/crew/dashboard");
       } else if (role === "organizer") {

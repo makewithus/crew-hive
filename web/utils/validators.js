@@ -32,8 +32,8 @@ export const validateEmail = (email) => {
 export const validateUrl = (url) => {
   if (!url) return true; // URL is optional
   try {
-    new URL(url);
-    return true;
+    const parsed = new URL(String(url).trim());
+    return parsed.protocol === "http:" || parsed.protocol === "https:";
   } catch (error) {
     return false;
   }

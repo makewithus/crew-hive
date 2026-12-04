@@ -5,7 +5,8 @@ import { audit } from "../lib/audit.js";
 const now = () => new Date().toISOString();
 
 export async function submitReport(user, { reportedProfileId, reason, details }) {
-  const target = String(reportedProfileId).replace(/\D/g, "");
+  const target = String(reportedProfileId || "").replace(/\D/g, "");
+  if (!target) throw Errors.badRequest("Valid reportedProfileId is required");
   if (target === user.id) throw Errors.unprocessable("You cannot report yourself");
   const db = getDb();
   const dup = await db.collection("reports").where("reporterId", "==", user.id).where("reportedProfileId", "==", target).get();
@@ -23,19 +24,28 @@ export async function moderate(admin, reportId, { moderationAction, moderationNo
   const db = getDb();
   const ref = db.collection("reports").doc(reportId); const s = await ref.get();
   if (!s.exists) throw Errors.notFound("Report not found");
-  if (moderationAction === "hide_profile") await db.collection("crew").doc(s.data().reportedProfileId).update({ hidden: true, updatedAt: now() });
+  const targetId = s.data().reportedProfileId;
+  if (moderationAction === "hide_profile" && targetId && targetId !== "deleted_user") {
+    const cSnap = await db.collection("crew").doc(targetId).get();
+    if (cSnap.exists) await cSnap.ref.update({ hidden: true, updatedAt: now() });
+  }
   const status = moderationAction === "dismiss" ? "dismissed" : "resolved";
   await ref.update({ status, moderationAction: moderationAction || "resolved", moderationNotes, resolvedAt: now(), resolvedBy: admin.id, updatedAt: now() });
-  await audit("report_moderated", admin.id, reportId, { moderationAction, reportedProfileId: s.data().reportedProfileId });
+  await audit("report_moderated", admin.id, reportId, { moderationAction, reportedProfileId: targetId });
   return { status };
 }
 
 /* Blocking: a block hides the blocked profile from the blocker's searches and stops pings in either direction. */
 export async function block(user, targetId) {
-  const id = String(targetId).replace(/\D/g, "");
+  const id = String(targetId || "").replace(/\D/g, "");
+  if (!id) throw Errors.badRequest("Valid targetId is required");
   if (id === user.id) throw Errors.unprocessable("You cannot block yourself");
   await getDb().collection("blocks").doc(`${user.id}_${id}`).set({ blockerId: user.id, blockedId: id, createdAt: now() });
   return { blocked: true };
 }
-export async function unblock(user, targetId) { await getDb().collection("blocks").doc(`${user.id}_${String(targetId).replace(/\D/g, "")}`).delete(); }
+export async function unblock(user, targetId) {
+  const id = String(targetId || "").replace(/\D/g, "");
+  if (!id) throw Errors.badRequest("Valid targetId is required");
+  await getDb().collection("blocks").doc(`${user.id}_${id}`).delete();
+}
 export async function listBlocks(user) { return (await getDb().collection("blocks").where("blockerId", "==", user.id).get()).docs.map((d) => d.data().blockedId); }

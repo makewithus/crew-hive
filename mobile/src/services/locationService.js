@@ -4,7 +4,7 @@
  */
 
 import * as Location from "expo-location";
-import { LAUNCH_CITIES } from "@crew-hive/shared";
+import { LAUNCH_CITIES, KERALA_DISTRICTS } from "@crew-hive/shared";
 
 export class MobileLocationService {
   /**
@@ -23,7 +23,7 @@ export class MobileLocationService {
       }
 
       const position = await Location.getCurrentPositionAsync({
-        accuracy: Location.Accuracy.Balanced,
+        accuracy: Location.Accuracy.Low,
       });
 
       // Strict DPDP privacy mandate: round to 2 decimal places
@@ -59,7 +59,7 @@ export class MobileLocationService {
   }
 
   /**
-   * Resolves coarse location with automatic city fallback for 18-hour availability broadcasts.
+   * Resolves coarse location with automatic city fallback for 7-day availability broadcasts.
    */
   async getCoarseLocation(fallbackCity = "Kochi") {
     const safeCity = typeof fallbackCity === "object"
@@ -77,13 +77,18 @@ export class MobileLocationService {
       }
     } catch (_) {}
 
-    // Coarse coordinates for Kerala launch hubs
-    const cityCoords = {
-      Kochi: { coarseLat: 9.98, coarseLng: 76.30 },
-      Thiruvananthapuram: { coarseLat: 8.52, coarseLng: 76.94 },
-      Kozhikode: { coarseLat: 11.26, coarseLng: 75.78 },
-    };
-    const coords = cityCoords[safeCity] || { coarseLat: 9.98, coarseLng: 76.30 };
+    const matchedDistrict = KERALA_DISTRICTS.find(
+      (d) =>
+        d.nameEn.toLowerCase() === safeCity.toLowerCase() ||
+        d.id === safeCity.toLowerCase()
+    );
+    const launchMatch = LAUNCH_CITIES.find(
+      (c) => c.nameEn.toLowerCase() === safeCity.toLowerCase()
+    );
+    const districtCoords = matchedDistrict || (launchMatch && KERALA_DISTRICTS.find((d) => d.nameEn === launchMatch.district));
+    const coords = districtCoords
+      ? { coarseLat: Math.round(districtCoords.lat * 100) / 100, coarseLng: Math.round(districtCoords.lng * 100) / 100 }
+      : { coarseLat: 9.98, coarseLng: 76.30 };
     return {
       coarseLat: coords.coarseLat,
       coarseLng: coords.coarseLng,

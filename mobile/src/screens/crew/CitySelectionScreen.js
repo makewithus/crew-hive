@@ -63,7 +63,7 @@ export function CitySelectionScreen({
 
   const handleComplete = async () => {
     if (!name.trim()) {
-      setError("Please enter your professional name");
+      setError(isMl ? "നിങ്ങളുടെ പേര് നൽകുക" : "Please enter your professional name");
       return;
     }
 
@@ -71,7 +71,7 @@ export function CitySelectionScreen({
     setError("");
 
     try {
-      await crewService.onboard({
+      const res = await crewService.onboard({
         name: name.trim(),
         primaryRole,
         roles,
@@ -79,6 +79,15 @@ export function CitySelectionScreen({
         consentVersion,
         associationCode: associationCode.trim() || undefined,
       });
+
+      if (res?.associationError) {
+        toast.warning(
+          isMl
+            ? "പ്രൊഫൈൽ തയ്യാറായി! പക്ഷേ അസോസിയേഷൻ കോഡ് പരിശോധിക്കാൻ കഴിഞ്ഞില്ല — പിന്നീട് പ്രൊഫൈലിൽ ചേർക്കാം."
+            : "Profile created, but the association join code was not verified. You can retry later in Profile.",
+          isMl ? "അസോസിയേഷൻ കോഡ്" : "Association Code Notice"
+        );
+      }
 
       navigation.navigate("OnboardingSuccess", {
         role: "crew",
@@ -89,7 +98,7 @@ export function CitySelectionScreen({
       const msg =
         err.response?.data?.error?.message ||
         err.message ||
-        "Failed to create profile. Please check your connection.";
+        (isMl ? "പ്രൊഫൈൽ നിർമ്മിക്കാൻ കഴിഞ്ഞില്ല. ഇന്റർനെറ്റ് പരിശോധിക്കുക." : "Failed to create profile. Please check your connection.");
       setError(msg);
       toast.error(msg, isMl ? "ഓൺബോർഡിംഗ് പിശക്" : "Onboarding Error");
     } finally {

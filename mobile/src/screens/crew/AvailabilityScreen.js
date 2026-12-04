@@ -1,6 +1,6 @@
 /**
  * apps/mobile/src/screens/crew/AvailabilityScreen.js
- * 18-hour ephemeral availability toggle with coarse location and manual city fallback.
+ * 7-day availability toggle with coarse location (when switched on) and manual city/district fallback.
  */
 
 import React, { useState, useEffect } from "react";
@@ -12,6 +12,7 @@ import Card from "../../components/common/Card.js";
 import Badge from "../../components/common/Badge.js";
 import Button from "../../components/common/Button.js";
 import { toast } from "../../components/common/Toast.js";
+import { confirmModal } from "../../components/common/ThemedModal.js";
 import { MapPinIcon, ClockIcon, LockIcon } from "../../components/common/AvIcons.js";
 import { crewService } from "../../services/crewService.js";
 import { locationService } from "../../services/locationService.js";
@@ -72,7 +73,13 @@ export function AvailabilityScreen({ navigation, language, onToggleLanguage, t }
   const handleReconfirm = async () => {
     setLoading(true);
     try {
-      const res = await crewService.toggleAvailability({ availableNow: true });
+      const loc = await locationService.getCoarseLocation(rawCity).catch(() => ({ coarseCity: rawCity }));
+      const res = await crewService.toggleAvailability({
+        availableNow: true,
+        coarseLat: loc.coarseLat,
+        coarseLng: loc.coarseLng,
+        coarseCity: loc.coarseCity || rawCity,
+      });
       setExpiresAt(res?.availableExpiresAt || null);
       toast.success(
         isMl ? "നിങ്ങളുടെ ലഭ്യത അടുത്ത 7 ദിവസത്തേക്ക് കൂടി നീട്ടിയിരിക്കുന്നു." : "Your availability window has been extended for another 7 days.",
@@ -85,52 +92,73 @@ export function AvailabilityScreen({ navigation, language, onToggleLanguage, t }
     }
   };
 
-  const handleToggle = async (targetState) => {
+  const executeToggleOn = async () => {
     setLoading(true);
     try {
-      if (targetState) {
-        const safeOverride = typeof selectedCityOverride === "object"
-          ? (selectedCityOverride.nameEn || selectedCityOverride.name || "Kochi")
-          : String(selectedCityOverride || "Kochi");
+      const safeOverride = typeof selectedCityOverride === "object"
+        ? (selectedCityOverride.nameEn || selectedCityOverride.name || "Kochi")
+        : String(selectedCityOverride || "Kochi");
 
-        // Obtain coarse location (rounded to 2 decimal places for privacy)
-        const loc = await locationService.getCoarseLocation(safeOverride);
-        const resolvedCity = typeof loc.coarseCity === "object"
-          ? (loc.coarseCity.nameEn || loc.coarseCity.name || safeOverride)
-          : String(loc.coarseCity || safeOverride);
+      // Obtain coarse location (rounded to 2 decimal places for privacy)
+      const loc = await locationService.getCoarseLocation(safeOverride);
+      const resolvedCity = typeof loc.coarseCity === "object"
+        ? (loc.coarseCity.nameEn || loc.coarseCity.name || safeOverride)
+        : String(loc.coarseCity || safeOverride);
 
-        const res = await crewService.toggleAvailability({
-          availableNow: true,
-          coarseLat: loc.coarseLat,
-          coarseLng: loc.coarseLng,
-          coarseCity: resolvedCity,
-        });
+      const res = await crewService.toggleAvailability({
+        availableNow: true,
+        coarseLat: loc.coarseLat,
+        coarseLng: loc.coarseLng,
+        coarseCity: resolvedCity,
+      });
 
-        setIsAvailable(true);
-        setCurrentCity(resolvedCity);
-        setExpiresAt(res?.availableExpiresAt || null);
+      setIsAvailable(true);
+      setCurrentCity(resolvedCity);
+      setExpiresAt(res?.availableExpiresAt || null);
 
-        toast.success(
-          isMl
-            ? `${resolvedCity}-ലെ റിക്രൂട്ടർമാർക്ക് നിങ്ങൾ ദൃശ്യമാണ്.`
-            : `You are visible to recruiters in ${resolvedCity}. Only coarse city is shared.`,
-          isMl ? "ലഭ്യത ഓൺ ചെയ്തു" : "Availability On"
-        );
-      } else {
-        await crewService.toggleAvailability({
-          availableNow: false,
-        });
+      toast.success(
+        isMl
+          ? `${resolvedCity}-ലെ റിക്രൂട്ടർമാർക്ക് നിങ്ങൾ ദൃശ്യമാണ്.`
+          : `You are visible to recruiters in ${resolvedCity}. Only coarse city is shared.`,
+        isMl ? "ലഭ്യത ഓൺ ചെയ്തു" : "Availability On"
+      );
+    } catch (err) {
+      const msg = err.response?.data?.error?.message || err.message || "Failed to update availability";
+      toast.error(msg, isMl ? "പിശക്" : "Error");
+    } finally {
+      setLoading(false);
+    }
+  };
 
-        setIsAvailable(false);
-        setExpiresAt(null);
+  const handleToggle = async (targetState) => {
+    if (targetState) {
+      confirmModal({
+        title: isMl ? "ലഭ്യത ഓൺ ചെയ്യുക" : "Switch Availability On",
+        message: isMl
+          ? `നിങ്ങളുടെ സമീപത്തുള്ള റിക്രൂട്ടർമാർക്ക് നിങ്ങളെ കണ്ടെത്താൻ ഏകദേശ നഗര/ജില്ലാ ലൊക്കേഷൻ മാത്രം ഉപയോഗിക്കുന്നു (തത്സമയ GPS ട്രാക്കിംഗ് ഇല്ല). ലൊക്കേഷൻ അനുമതി നിരസിച്ചാൽ ${rawCity} മാനുവലായി ഉപയോഗിക്കും.`
+          : "So recruiters near you can find you, CrewHive checks coarse city/district location only while availability is ON (never continuous GPS). If location permission is declined, your selected city/district is used.",
+        confirmText: isMl ? "തുടരുക" : "Continue",
+        cancelText: isMl ? "റദ്ദാക്കുക" : "Cancel",
+        onConfirm: executeToggleOn,
+      });
+      return;
+    }
 
-        toast.info(
-          isMl
-            ? "അടിയന്തര തിരയലുകളിൽ നിങ്ങളുടെ പ്രൊഫൈൽ ഇനി ദൃശ്യമാകില്ല."
-            : "Your profile is no longer shown in urgent active searches.",
-          isMl ? "ലഭ്യത ഓഫ് ചെയ്തു" : "Availability Turned Off"
-        );
-      }
+    setLoading(true);
+    try {
+      await crewService.toggleAvailability({
+        availableNow: false,
+      });
+
+      setIsAvailable(false);
+      setExpiresAt(null);
+
+      toast.info(
+        isMl
+          ? "അടിയന്തര തിരയലുകളിൽ നിങ്ങളുടെ പ്രൊഫൈൽ ഇനി ദൃശ്യമാകില്ല."
+          : "Your profile is no longer shown in urgent active searches.",
+        isMl ? "ലഭ്യത ഓഫ് ചെയ്തു" : "Availability Turned Off"
+      );
     } catch (err) {
       const msg = err.response?.data?.error?.message || err.message || "Failed to update availability";
       toast.error(msg, isMl ? "പിശക്" : "Error");
@@ -243,7 +271,11 @@ export function AvailabilityScreen({ navigation, language, onToggleLanguage, t }
             </Text>
 
             <View style={styles.cityPillWrap}>
-              {LAUNCH_CITIES.map((c, idx) => {
+              {LAUNCH_CITIES.concat(
+                KERALA_DISTRICTS.filter(
+                  (d) => !LAUNCH_CITIES.some((lc) => (lc.district || "").toLowerCase() === (d.nameEn || "").toLowerCase())
+                )
+              ).map((c, idx) => {
                 const cityLabel = typeof c === "object" ? (isMl ? (c.nameMl || c.nameEn) : (c.nameEn || c.name)) : String(c);
                 const cityValue = typeof c === "object" ? (c.nameEn || c.name) : String(c);
                 const cityKey = typeof c === "object" ? (c.id || c.nameEn || `hub_${idx}`) : `hub_${idx}_${c}`;
@@ -285,7 +317,7 @@ export function AvailabilityScreen({ navigation, language, onToggleLanguage, t }
             </Text>
           </View>
           <Text style={styles.privacyBody}>
-            {t ? t("crew.privacyProtectionDesc", "Exact GPS is never stored or shared; your location is coarsely rounded (~1.1km) and active only during your 18-hour window. Coordinates are wiped immediately when turned off.") : "Exact GPS is never stored or shared; your location is coarsely rounded (~1.1km) and active only during your 18-hour window. Coordinates are wiped immediately when turned off."}
+            {t ? t("crew.privacyProtectionDesc", "Exact GPS is never stored or shared; your location is coarsely rounded (~1.1km) and updated only while your 7-day availability window is active. Coordinates are cleared when turned off.") : "Exact GPS is never stored or shared; your location is coarsely rounded (~1.1km) and updated only while your 7-day availability window is active. Coordinates are cleared when turned off."}
           </Text>
         </Card>
       </ScrollView>
@@ -407,7 +439,7 @@ const styles = StyleSheet.create({
   },
   cityPillText: {
     fontSize: 12,
-    fontWeight: Typography.weight.semibold,
+    fontWeight: Typography.weight.semiBold,
     color: Colors.text.secondary,
     textAlign: "center",
     paddingHorizontal: 2,

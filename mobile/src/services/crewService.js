@@ -5,7 +5,15 @@ class MobileCrewService {
   async onboard(p) {
     const role = p.primaryRole || p.role;
     const d = await api.post("/crew/onboard", { name: p.name, role, roles: p.roles?.length ? p.roles : [role], city: p.city, consent: consentBody(p.consentVersion) });
-    return { ...d, crew: crewToView(d.crew) };
+    let associationError = null;
+    if (p.associationCode) {
+      try {
+        await api.post("/crew/me/association", { code: String(p.associationCode).trim() });
+      } catch (err) {
+        associationError = err?.apiMessage || err?.message || "Invalid association join code";
+      }
+    }
+    return { ...d, crew: crewToView(d.crew), associationError };
   }
   async getMyProfile() { return crewToView(await api.get("/crew/me", { cache: true })); }
   async updateProfile(u) { return crewToView(await api.patch("/crew/me", profilePatch(u))); }

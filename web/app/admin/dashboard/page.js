@@ -398,9 +398,10 @@ export default function AdminDashboardPage() {
               }),
             });
             const created = await createRes.json();
-            if (created.success && created.data) {
-              setAssociations([created.data]);
-              setSelectedAssocForImport(created.data.id);
+            const createdAssoc = created.data || (created.id ? created : null);
+            if (created.success && createdAssoc) {
+              setAssociations([createdAssoc]);
+              setSelectedAssocForImport(createdAssoc.id);
             }
           } catch (_) {}
         }
@@ -524,7 +525,8 @@ export default function AdminDashboardPage() {
       const json = await res.json();
       if (json.success) {
         setCsvPreview(json);
-        toast.success(`CSV parsed: ${json.summary.validRows} valid rows found.`);
+        const validCount = json.summary?.validCount ?? json.summary?.validRows ?? 0;
+        toast.success(`CSV parsed: ${validCount} valid rows found.`);
       } else {
         toast.error(json.error || "CSV validation failed.");
       }
@@ -553,9 +555,10 @@ export default function AdminDashboardPage() {
       });
       const json = await res.json();
       if (json.success) {
+        const invited = json.invitesSent ?? json.invitesSentCount ?? 0;
         toast.success(
           `Import complete! ${json.importedCount} members recorded.${
-            sendInvites ? ` (${json.invitesSentCount} WhatsApp invites queued)` : ""
+            sendInvites ? ` (${invited} WhatsApp invites queued)` : ""
           }`
         );
         setCsvPreview(null);
@@ -1265,17 +1268,22 @@ export default function AdminDashboardPage() {
                       </div>
                       <div className="bg-emerald-500/10 text-emerald-400 p-3 rounded-xl text-center">
                         <span className="text-[11px] block">Valid & Ready</span>
-                        <span className="text-lg font-bold">{csvPreview.summary.validRows}</span>
+                        <span className="text-lg font-bold">
+                          {csvPreview.summary?.validCount ?? csvPreview.summary?.validRows ?? 0}
+                        </span>
                       </div>
                       <div className="bg-amber-500/10 text-amber-400 p-3 rounded-xl text-center">
                         <span className="text-[11px] block">Duplicates</span>
                         <span className="text-lg font-bold">
-                          {csvPreview.summary.duplicateDbRows + csvPreview.summary.duplicateCsvRows}
+                          {(csvPreview.summary?.duplicateDbCount ?? csvPreview.summary?.duplicateDbRows ?? 0) +
+                            (csvPreview.summary?.duplicateCsvCount ?? csvPreview.summary?.duplicateCsvRows ?? 0)}
                         </span>
                       </div>
                       <div className="bg-destructive/10 text-destructive p-3 rounded-xl text-center">
                         <span className="text-[11px] block">Invalid Rows</span>
-                        <span className="text-lg font-bold">{csvPreview.summary.invalidRows}</span>
+                        <span className="text-lg font-bold">
+                          {csvPreview.summary?.invalidCount ?? csvPreview.summary?.invalidRows ?? 0}
+                        </span>
                       </div>
                     </div>
 
@@ -1294,10 +1302,10 @@ export default function AdminDashboardPage() {
                         </thead>
                         <tbody className="divide-y divide-border/60">
                           {csvPreview.rows.slice(0, 50).map((r, i) => (
-                            <tr key={i} className="hover:bg-muted/30">
-                              <td className="p-2.5 font-mono">{r.rowNumber}</td>
+                            <tr key={`${r.rowNumber || i}-${r.id || r.normalizedPhone || r.phone || i}`} className="hover:bg-muted/30">
+                              <td className="p-2.5 font-mono">{r.rowNumber || i + 1}</td>
                               <td className="p-2.5 font-semibold">{r.name}</td>
-                              <td className="p-2.5 font-mono">{r.normalizedPhone || r.phone}</td>
+                              <td className="p-2.5 font-mono">{r.id || r.normalizedPhone || r.phone}</td>
                               <td className="p-2.5">{r.role}</td>
                               <td className="p-2.5">{r.city}</td>
                               <td className="p-2.5">
@@ -1332,7 +1340,7 @@ export default function AdminDashboardPage() {
                       </Button>
                       <Button
                         onClick={() => handleExecuteCsvImport(false)}
-                        disabled={importing || csvPreview.summary.validRows === 0}
+                        disabled={importing || (csvPreview.summary?.validCount ?? csvPreview.summary?.validRows ?? 0) === 0}
                         variant="outline"
                         className="text-xs font-semibold"
                       >
@@ -1340,7 +1348,7 @@ export default function AdminDashboardPage() {
                       </Button>
                       <Button
                         onClick={() => handleExecuteCsvImport(true)}
-                        disabled={importing || csvPreview.summary.validRows === 0}
+                        disabled={importing || (csvPreview.summary?.validCount ?? csvPreview.summary?.validRows ?? 0) === 0}
                         className="bg-primary text-primary-foreground hover:bg-primary/90 text-xs font-semibold gap-1.5"
                       >
                         <Send className="w-3.5 h-3.5" />

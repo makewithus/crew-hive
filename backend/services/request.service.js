@@ -26,7 +26,7 @@ export async function createRequest(user, p) {
   const maxPings = rec.subscriptionTier === "paid" ? 50 : rec.subscriptionTier === "trial" ? 20 : MAX_PINGS;
   let pool = [];
   if (p.targetCrewIds?.length) {
-    for (const id of [...new Set(p.targetCrewIds.map((x) => String(x).replace(/\D/g, "")))].slice(0, maxPings)) {
+    for (const id of [...new Set(p.targetCrewIds.map((x) => String(x).replace(/\D/g, "")).filter(Boolean))].slice(0, maxPings)) {
       const s = await db.collection("crew").doc(id).get();
       // Direct targets must still be approved, visible, and currently available.
       if (s.exists) pool.push({ id: s.id, ...s.data() });
@@ -42,9 +42,16 @@ export async function createRequest(user, p) {
       return !cityN || norm(c.city).includes(cityN) || norm(c.district).includes(cityN) || c.travelWillingness === "kerala";
     });
   }
-  // Exclude crew who blocked this recruiter.
-  const blocks = (await db.collection("blocks").where("blockedId", "==", user.id).get()).docs.map((d) => d.data().blockerId);
-  pool = pool.filter((c) => !blocks.includes(c.id));
+  // Exclude crew with a block in either direction.
+  const [blocksAgainstRec, blocksByRec] = await Promise.all([
+    db.collection("blocks").where("blockedId", "==", user.id).get(),
+    db.collection("blocks").where("blockerId", "==", user.id).get(),
+  ]);
+  const blockedIds = new Set([
+    ...blocksAgainstRec.docs.map((d) => d.data().blockerId),
+    ...blocksByRec.docs.map((d) => d.data().blockedId),
+  ]);
+  pool = pool.filter((c) => !blockedIds.has(c.id));
   if (!pool.length) throw Errors.notFound("No available crew found matching the specified role and criteria.");
 
   // Daily per-crew cap, counted from the last 24h of requests.
@@ -62,7 +69,7 @@ export async function createRequest(user, p) {
 
   const deliveries = [];
   for (const c of eligible) {
-    const b = await db.collection("bookings").add({ requestId: ref.id, crewId: c.id, organizerId: user.id, recruiterName: payload.recruiterName, crewName: c.name || "", date: p.date, location: p.location, workType: p.workType, notes: p.notes || "", status: "pending", responseDeadline: expiresAt, createdAt: ts, updatedAt: ts });
+    const b = await db.collection("bookings").add({ requestId: ref.id, crewId: c.id, organizerId: user.id, recruiterName: payload.recruiterName, crewName: c.name || "", role: p.role, rate: p.dayRateOffered ?? null, date: p.date, location: p.location, workType: p.workType, notes: p.notes || "", status: "pending", responseDeadline: expiresAt, createdAt: ts, updatedAt: ts });
     await notify(c.id, { type: "request", title: "New availability request", body: `Available for ${p.workType} at ${p.location} on ${p.date}? Reply Yes / No.`, data: { requestId: ref.id, bookingId: b.id } });
     // WhatsApp ping (approved template). Non-blocking; failure is recorded, in-app notification already exists as the fallback.
     const wa = await whatsAppAdapter.sendTemplate(c.phone || `+${c.id}`, "availability_request", [payload.recruiterName, p.workType, p.location, p.date]);

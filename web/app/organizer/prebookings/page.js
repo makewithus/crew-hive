@@ -505,7 +505,7 @@ export default function OrganizerPrebookingsPage() {
                       </label>
                       <DatePicker
                         value={startDate}
-                        onChange={(e) => setStartDate(e.target.value)}
+                        onChange={(d) => setStartDate(typeof d === "string" ? d : d?.target?.value || "")}
                         min={new Date().toISOString().split("T")[0]}
                         className="text-xs"
                       />
@@ -516,7 +516,7 @@ export default function OrganizerPrebookingsPage() {
                       </label>
                       <DatePicker
                         value={endDate}
-                        onChange={(e) => setEndDate(e.target.value)}
+                        onChange={(d) => setEndDate(typeof d === "string" ? d : d?.target?.value || "")}
                         min={startDate || new Date().toISOString().split("T")[0]}
                         className="text-xs"
                       />

@@ -114,7 +114,7 @@ export function AccountDeletionScreen({ navigation, language, onToggleLanguage, 
           </Text>
           <TouchableOpacity
             onPress={() => {
-              const url = (process.env.EXPO_PUBLIC_WEB_URL || "https://crewhive.in") + "/delete-account";
+              const url = (process.env.EXPO_PUBLIC_WEB_URL || "https://crewhive.in") + "/account-deletion";
               Linking.openURL(url).catch(() => {
                 toast.error(`Please visit ${url} in your browser.`, "Link Error");
               });

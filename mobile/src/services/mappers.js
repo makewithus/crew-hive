@@ -17,6 +17,12 @@ export function crewToView(c) {
     dayRate: c.ratePerDay ?? null,
     showDayRate: c.rateVisible === true,
     travelRadius: c.travelWillingness || null,
+    portfolioUrl:
+      c.portfolioUrl ||
+      c.portfolioLinks?.instagram ||
+      c.portfolioLinks?.youtube ||
+      c.portfolioLinks?.drive ||
+      "",
     associationCode: c.association?.name || null, // shown as "Verified Member"; only present when server-verified
     approved: c.status ? c.status === "approved" : c.approved,
   };
@@ -38,11 +44,32 @@ export const requestToView = (r) => ({
   candidates: (r.crewPings || []).map((p) => ({ ...p, response: p.status === "accepted" ? "YES" : p.status === "declined" ? "NO" : null })),
 });
 
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}/;
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+const DMY_DATE = /^(\d{2})\/(\d{2})\/(\d{4})$/;
+
+function normalizeRequestDate(raw) {
+  const s = String(raw || "").trim();
+  if (ISO_DATE.test(s)) return s;
+  const m = DMY_DATE.exec(s);
+  if (m) {
+    const [, dd, mm, yyyy] = m;
+    const d = Number(dd), mo = Number(mm), y = Number(yyyy);
+    const dt = new Date(y, mo - 1, d);
+    if (dt.getFullYear() === y && dt.getMonth() === mo - 1 && dt.getDate() === d) {
+      return `${yyyy}-${mm}-${dd}`;
+    }
+  }
+  return null;
+}
+
 export function createRequestBody(p) {
-  const date = (p.startDate || "").trim();
-  if (!ISO_DATE.test(date)) { const e = new Error("Enter the date as YYYY-MM-DD (e.g. 2027-02-14)"); e.apiMessage = e.message; throw e; }
-  return { role: p.role, date, location: p.location, workType: p.workType || p.projectTitle || "Live Event", notes: [p.projectTitle && `Project: ${p.projectTitle}`, p.notes].filter(Boolean).join(" — ").slice(0, 500) || undefined, targetCrewIds: p.candidateIds };
+  const date = normalizeRequestDate(p.startDate);
+  if (!date) { const e = new Error("Enter the date as YYYY-MM-DD (e.g. 2027-02-14)"); e.apiMessage = e.message; throw e; }
+  const endDate = p.endDate ? normalizeRequestDate(p.endDate) : null;
+  const rateHint = p.dayRateOffered ? `Day rate offered: Rs ${p.dayRateOffered}` : null;
+  const rangeHint = endDate && endDate !== date ? `End date: ${endDate}` : null;
+  const combinedNotes = [p.projectTitle && `Project: ${p.projectTitle}`, rangeHint, rateHint, p.notes].filter(Boolean).join(" — ").slice(0, 500) || undefined;
+  return { role: p.role, date, location: p.location, workType: p.workType || p.projectTitle || "Live Event", notes: combinedNotes, targetCrewIds: p.candidateIds };
 }
 
 export const consentBody = (version) => ({ version: version || "1.0", termsAccepted: true, privacyAccepted: true, acceptableBehaviorAccepted: true });

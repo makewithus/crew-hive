@@ -6,6 +6,9 @@ export const dynamic = "force-dynamic";
 // GET ?phone=: own profile when the token matches, otherwise the public (filtered) profile. POST: update own profile.
 export async function GET(request) {
   const phone = digits(new URL(request.url).searchParams.get("phone"));
+  if (!phone) {
+    return NextResponse.json({ success: false, error: "phone is required." }, { status: 400 });
+  }
   const me = await callExpress(request, { path: "/auth/me" });
   const own = me.ok && me.body?.data?.id === phone;
   return proxy(request, { method: "GET", path: own ? "/crew/me" : `/crew/${phone}` });

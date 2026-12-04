@@ -23,7 +23,7 @@ export function BottomTabBar({ activeTab, onSelectTab, role, language = "en", t 
   const crewTabs = [
     { key: "CrewDashboard", label: isMl ? "ഡെസ്ക്" : "Desk", icon: ConsoleFaderIcon },
     { key: "IncomingRequests", label: isMl ? "അന്വേഷണം" : "Inquiries", icon: ClockIcon },
-    { key: "AvailabilityModal", label: isMl ? "18h ലഭ്യത" : "18h Status", icon: BellIcon },
+    { key: "AvailabilityModal", label: isMl ? "ലഭ്യത" : "Availability", icon: BellIcon },
     { key: "CrewProfile", label: isMl ? "പ്രൊഫൈൽ" : "Profile", icon: SettingsIcon },
   ];
 

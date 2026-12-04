@@ -236,11 +236,16 @@ export default function RecruiterRegisterPage() {
         body: JSON.stringify({
           phone: fullPhone,
           role: "organizer",
+          consent: {
+            version: CURRENT_CONSENT_VERSION,
+            termsAccepted: true,
+            privacyAccepted: true,
+            acceptableBehaviorAccepted: true,
+          },
           organizerData: {
             name: companyOrName.trim(),
             companyName: companyOrName.trim(),
             city,
-            consentAccepted: true,
             consentVersion: CURRENT_CONSENT_VERSION,
             consentTimestamp: new Date().toISOString(),
           },

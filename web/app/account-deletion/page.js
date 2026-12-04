@@ -24,7 +24,7 @@ import { toast } from "sonner";
 
 export default function AccountDeletionPage() {
   const { currentUser, userPhone, userRole, logout, isAuthenticated } = useAuth();
-  const { t, isMalayalam } = useLanguage();
+  const { t, getSection, isMalayalam } = useLanguage();
   const router = useRouter();
 
   const [confirmed, setConfirmed] = useState(false);
@@ -80,13 +80,16 @@ export default function AccountDeletionPage() {
     }
   };
 
-  const erasedItems = t("legal.deletion.erasedItems", [
-    "Your personal profile, name, phone number, and account credentials",
-    "Your professional roles, specialisations, experience, bio, and portfolio links",
-    "Your active availability status, location history, and availability request records",
-    "Your saved shortlists, custom show rosters, and association memberships",
-    "Your device registration tokens, in-app notifications, and block lists",
-  ]);
+  const sectionErased = getSection("legal.deletion.erasedItems");
+  const erasedItems = Array.isArray(sectionErased)
+    ? sectionErased
+    : [
+        "Your personal profile, name, phone number, and account credentials",
+        "Your professional roles, specialisations, experience, bio, and portfolio links",
+        "Your active availability status, location history, and availability request records",
+        "Your saved shortlists, custom show rosters, and association memberships",
+        "Your device registration tokens, in-app notifications, and block lists",
+      ];
 
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col">
@@ -267,7 +270,7 @@ export default function AccountDeletionPage() {
       <SignUpModal
         open={signUpOpen}
         onClose={() => setSignUpOpen(false)}
-        initialRole={signUpRole}
+        defaultRole={signUpRole}
       />
     </div>
   );

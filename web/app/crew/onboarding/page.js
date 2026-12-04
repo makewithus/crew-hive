@@ -62,6 +62,7 @@ export default function CrewOnboardingPage() {
   const [selectedSpecialisations, setSelectedSpecialisations] = useState([]);
   const [selectedCity, setSelectedCity] = useState("Kochi");
   const [name, setName] = useState("");
+  const [agreeConsent, setAgreeConsent] = useState(false);
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -262,6 +263,15 @@ export default function CrewOnboardingPage() {
 
     if (!name.trim()) {
       const msg = isMl ? "നിങ്ങളുടെ പേര് നൽകുക." : "Please enter your name.";
+      setError(msg);
+      toast.error(msg);
+      return;
+    }
+
+    if (!agreeConsent) {
+      const msg = isMl
+        ? "തുടരുന്നതിന് നിബന്ധനകളും സ്വകാര്യതാ നയവും പെരുമാറ്റച്ചട്ടവും അംഗീകരിക്കുക."
+        : "Please agree to the Terms, Privacy Policy & Acceptable Behaviour.";
       setError(msg);
       toast.error(msg);
       return;
@@ -897,9 +907,49 @@ export default function CrewOnboardingPage() {
                 </p>
               </div>
 
+              {/* Explicit One-Tap Consent */}
+              <label className="flex items-start gap-2.5 p-3.5 rounded-xl bg-muted/50 border border-border/70 cursor-pointer text-xs text-muted-foreground leading-relaxed">
+                <input
+                  type="checkbox"
+                  checked={agreeConsent}
+                  onChange={(e) => {
+                    setAgreeConsent(e.target.checked);
+                    setError("");
+                  }}
+                  className="mt-0.5 w-4 h-4 rounded border-border accent-primary shrink-0 cursor-pointer"
+                />
+                <span>
+                  {isMl ? (
+                    <>
+                      ഞാൻ{" "}
+                      <Link href="/terms" target="_blank" rel="noopener noreferrer" className="text-primary underline font-medium">
+                        സേവന നിബന്ധനകൾ
+                      </Link>
+                      ,{" "}
+                      <Link href="/privacy" target="_blank" rel="noopener noreferrer" className="text-primary underline font-medium">
+                        സ്വകാര്യതാ നയം
+                      </Link>
+                      , മാന്യമായ പെരുമാറ്റച്ചട്ടം എന്നിവ അംഗീകരിക്കുന്നു.
+                    </>
+                  ) : (
+                    <>
+                      I accept the{" "}
+                      <Link href="/terms" target="_blank" rel="noopener noreferrer" className="text-primary underline font-medium">
+                        Terms of Service
+                      </Link>
+                      ,{" "}
+                      <Link href="/privacy" target="_blank" rel="noopener noreferrer" className="text-primary underline font-medium">
+                        Privacy Policy
+                      </Link>
+                      , and Acceptable Behaviour guidelines.
+                    </>
+                  )}
+                </span>
+              </label>
+
               <button
                 type="submit"
-                disabled={loading || !name.trim()}
+                disabled={loading || !name.trim() || !agreeConsent}
                 className="w-full h-10 sm:h-11 bg-primary hover:bg-primary/90 active:scale-[0.99] text-zinc-950 font-extrabold text-sm rounded-xl shadow-lg shadow-primary/20 hover:shadow-primary/30 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none"
               >
                 {loading ? (

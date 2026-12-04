@@ -29,11 +29,7 @@ const getIntegratedNumber = () => {
 // ─── Core HTTP request ────────────────────────────────────────────────────────
 const makeRequest = async (body) => {
   const authKey = getAuthKey();
-  // Send authkey both as header AND query param — MSG91 control panel API accepts either
-  const endpoint = `${MSG91_BASE_URL}?authkey=${encodeURIComponent(authKey)}`;
-
-  logger.log('📡 MSG91 Request to:', MSG91_BASE_URL, '| authKey starts with:', authKey.slice(0, 8));
-  logger.log('📡 MSG91 Payload:', JSON.stringify(body, null, 2));
+  const endpoint = MSG91_BASE_URL;
 
   const res = await fetch(endpoint, {
     method: 'POST',

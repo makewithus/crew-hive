@@ -25,6 +25,12 @@ const auth = authenticateRequest;
 const CREW = requireRole("crew");
 const RECRUITER = requireRole("organizer");
 const contactLimiter = createRateLimiter({ name: "contact", max: 30, windowMs: 3600_000 });
+const inquiryLimiter = createRateLimiter({ name: "assoc_inquiry", max: 10, windowMs: 3600_000 });
+const digitsId = (raw, label = "ID") => {
+  const clean = String(raw || "").replace(/\D/g, "");
+  if (!clean) throw Errors.badRequest(`Valid ${label} is required`);
+  return clean;
+};
 
 r.use("/auth", authRoutes);
 
@@ -44,8 +50,8 @@ r.get("/crew", optionalAuthenticate, w(async (q, s) => {
   const f = { role: q.query.role, specialisation: q.query.specialisation, city: q.query.city, language: q.query.language, experience: q.query.experience, available: ["true", "1"].includes(q.query.available), minRate: n(q.query.minRate), maxRate: n(q.query.maxRate), page: Math.max(1, parseInt(q.query.page || "1", 10) || 1), limit: Math.min(50, Math.max(1, parseInt(q.query.limit || "20", 10) || 20)) };
   s.ok(await crew.search(f, q.user));
 }));
-r.get("/crew/:id", optionalAuthenticate, w(async (q, s) => s.ok(await crew.getPublic(String(q.params.id).replace(/\D/g, ""), q.user))));
-r.get("/crew/:id/contact", auth, RECRUITER, contactLimiter, w(async (q, s) => s.ok(await crew.contactInfo(q.user, String(q.params.id).replace(/\D/g, "")))));
+r.get("/crew/:id", optionalAuthenticate, w(async (q, s) => s.ok(await crew.getPublic(digitsId(q.params.id, "crew ID"), q.user))));
+r.get("/crew/:id/contact", auth, RECRUITER, contactLimiter, w(async (q, s) => s.ok(await crew.contactInfo(q.user, digitsId(q.params.id, "crew ID")))));
 
 /* ---------------- recruiters ---------------- */
 r.post("/recruiters/onboard", auth, validate(schemas.recruiterOnboard), w(async (q, s) => s.ok(await rec.onboard(q.user, q.valid), "Recruiter profile created", 201)));
@@ -83,7 +89,8 @@ r.delete("/blocks/:id", auth, w(async (q, s) => { await reports.unblock(q.user, 
 /* ---------------- account ---------------- */
 r.delete("/account", auth, w(async (q, s) => s.ok(await account.deleteAccount(q.user), "Account deleted")));
 
-/* ---------------- public config ---------------- */
+/* ---------------- public config & association inquiries ---------------- */
+r.post("/associations/inquiry", inquiryLimiter, w(async (q, s) => s.ok(await admin.submitAssociationInquiry(q.body || {}), "Partnership inquiry submitted", 201)));
 r.get("/taxonomy/roles", w(async (q, s) => s.ok({ items: await admin.getRoles() })));
 r.get("/taxonomy/cities", w(async (q, s) => s.ok(await admin.getCities())));
 r.get("/features", optionalAuthenticate, w(async (q, s) => {

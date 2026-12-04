@@ -91,6 +91,14 @@ class MockDocRef {
     const prev = this._c.get(this.id);
     this._c.set(this.id, opts.merge && prev ? { ...prev, ...clone(data) } : clone(data));
   }
+  async create(data) {
+    if (this._c.has(this.id)) {
+      const e = new Error(`ALREADY_EXISTS: ${this.colName}/${this.id}`);
+      e.code = 6;
+      throw e;
+    }
+    this._c.set(this.id, clone(data));
+  }
   async update(data) {
     const prev = this._c.get(this.id);
     if (prev === undefined) { const e = new Error(`NOT_FOUND: ${this.colName}/${this.id}`); e.code = 5; throw e; }

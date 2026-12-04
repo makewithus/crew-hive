@@ -29,12 +29,16 @@ whatsappRouter.post("/webhook", async (req, res, next) => {
 
     const id = req.body?.id || req.body?.messageId || req.body?.entry?.[0]?.id;
     if (id) {
-      // Idempotency: prevent replay attacks and duplicate message processing
+      // Atomic idempotency: prevent replay attacks and concurrent duplicate processing
       const ref = getDb().collection("_webhook_dedup").doc(String(id).replace(/\//g, "_"));
-      if ((await ref.get()).exists) {
-        return res.json({ success: true, data: { duplicate: true }, message: "OK" });
+      try {
+        await ref.create({ at: new Date().toISOString() });
+      } catch (dedupErr) {
+        if (dedupErr?.code === 6 || /ALREADY_EXISTS/i.test(dedupErr?.message || "")) {
+          return res.json({ success: true, data: { duplicate: true }, message: "OK" });
+        }
+        throw dedupErr;
       }
-      await ref.set({ at: new Date().toISOString() });
     }
 
     // Extract sender and message body across MSG91 and standard formats
@@ -57,10 +61,10 @@ whatsappRouter.post("/webhook", async (req, res, next) => {
       });
     }
 
-    // Record webhook delivery tracking
+    // Record sanitized webhook delivery tracking
     await getDb().collection("whatsapp_deliveries").add({
       kind: "webhook",
-      phone: sender || null,
+      phoneLast4: sender ? String(sender).replace(/\D/g, "").slice(-4) : null,
       status: req.body?.status || (onboardingResult ? "processed" : "received"),
       onboardingResult: onboardingResult ? onboardingResult.status : null,
       at: new Date().toISOString(),

@@ -16,9 +16,9 @@ import { getCraftIcon, MapPinIcon } from "../../components/common/AvIcons.js";
 import { PARENT_ROLES, LAUNCH_CITIES, KERALA_DISTRICTS, findRoleOrSpecialisation } from "@crew-hive/shared";
 import { recruiterService } from "../../services/recruiterService.js";
 
-export function CrewSearchScreen({ navigation, language, onToggleLanguage, t }) {
+export function CrewSearchScreen({ navigation, route, language, onToggleLanguage, t }) {
   const [selectedRole, setSelectedRole] = useState(null);
-  const [selectedCity, setSelectedCity] = useState(null);
+  const [selectedCity, setSelectedCity] = useState(route?.params?.city || null);
   const [availableOnly, setAvailableOnly] = useState(false);
 
   // F5: Advanced filters state
@@ -43,14 +43,16 @@ export function CrewSearchScreen({ navigation, language, onToggleLanguage, t }) 
 
   const search = useCallback(async () => {
     try {
+      const parsedMin = minRate.trim() ? Number(minRate.trim()) : NaN;
+      const parsedMax = maxRate.trim() ? Number(maxRate.trim()) : NaN;
       const data = await recruiterService.searchCrew({
         role: selectedRole || undefined,
         city: selectedCity || undefined,
         availableOnly,
         language: selectedLanguages.length ? selectedLanguages.join(",") : undefined,
         experience: selectedExperience || undefined,
-        minRate: minRate ? Number(minRate) : undefined,
-        maxRate: maxRate ? Number(maxRate) : undefined,
+        minRate: Number.isFinite(parsedMin) && parsedMin > 0 ? parsedMin : undefined,
+        maxRate: Number.isFinite(parsedMax) && parsedMax > 0 ? parsedMax : undefined,
         specialisation: specialisation ? specialisation.trim() : undefined,
       });
       setResults(data || []);
@@ -164,7 +166,7 @@ export function CrewSearchScreen({ navigation, language, onToggleLanguage, t }) 
           <View style={styles.toggleTextWrap}>
             <View style={[styles.pulse, availableOnly ? styles.pulseGreen : styles.pulseMuted]} />
             <Text style={styles.toggleLabel}>
-              {isMl ? "ഇപ്പോൾ ലഭ്യമായവർ മാത്രം (18h ലൈവ്)" : "Available Now Only (18h active)"}
+              {isMl ? "ഇപ്പോൾ ലഭ്യമായവർ മാത്രം (7-ദിവസ ലൈവ്)" : "Available Now Only (7d active)"}
             </Text>
           </View>
           <Switch
@@ -231,7 +233,11 @@ export function CrewSearchScreen({ navigation, language, onToggleLanguage, t }) 
             </Text>
           </TouchableOpacity>
 
-          {LAUNCH_CITIES.map((c, idx) => {
+          {LAUNCH_CITIES.concat(
+            KERALA_DISTRICTS.filter(
+              (d) => !LAUNCH_CITIES.some((lc) => (lc.district || "").toLowerCase() === (d.nameEn || "").toLowerCase())
+            )
+          ).map((c, idx) => {
             const cityLabel = typeof c === "object" ? (isMl ? (c.nameMl || c.nameEn) : (c.nameEn || c.name)) : String(c);
             const cityValue = typeof c === "object" ? (c.nameEn || c.name) : String(c);
             const cityKey = typeof c === "object" ? (c.id || c.nameEn || `srch_city_${idx}`) : `srch_city_${idx}_${c}`;
@@ -265,9 +271,12 @@ export function CrewSearchScreen({ navigation, language, onToggleLanguage, t }) 
             </Text>
           </TouchableOpacity>
 
-          {activeFilterCount > 0 && (
+          {(activeFilterCount > 0 || selectedRole || selectedCity || availableOnly) && (
             <TouchableOpacity
               onPress={() => {
+                setSelectedRole(null);
+                setSelectedCity(null);
+                setAvailableOnly(false);
                 setSelectedLanguages([]);
                 setSelectedExperience(null);
                 setMinRate("");
@@ -284,7 +293,7 @@ export function CrewSearchScreen({ navigation, language, onToggleLanguage, t }) 
 
       <FlatList
         data={results}
-        keyExtractor={(item) => item.id || String(Math.random())}
+        keyExtractor={(item, index) => String(item.id || `crew-${index}`)}
         renderItem={renderCrewCard}
         contentContainerStyle={styles.resultsList}
         refreshControl={

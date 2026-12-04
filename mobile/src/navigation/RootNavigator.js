@@ -3,8 +3,8 @@
  * Master router coordinating Auth Stack, Crew Workspace, and Recruiter Workspace.
  */
 
-import React, { useState, useMemo, useEffect } from "react";
-import { View, StyleSheet } from "react-native";
+import React, { useState, useMemo, useEffect, useRef } from "react";
+import { View, StyleSheet, BackHandler } from "react-native";
 import * as Linking from "expo-linking";
 import { Colors } from "../constants/theme.js";
 import BottomTabBar from "./BottomTabBar.js";
@@ -103,6 +103,16 @@ export function RootNavigator({
   }, [currentUser]);
 
   const [history, setHistory] = useState([{ name: defaultScreen, params: {} }]);
+  const roleRef = useRef(currentUser?.role);
+  const historyLenRef = useRef(history.length);
+
+  useEffect(() => {
+    roleRef.current = currentUser?.role;
+  }, [currentUser]);
+
+  useEffect(() => {
+    historyLenRef.current = history.length;
+  }, [history.length]);
 
   const activeEntry = history[history.length - 1] || { name: defaultScreen, params: {} };
   const currentScreenName = activeEntry.name;
@@ -125,12 +135,16 @@ export function RootNavigator({
     []
   );
 
-  // Setup push notification tap response and deep links
+  // Setup push notification tap response, Android hardware Back, and deep links
   useEffect(() => {
     notificationService.setNavigationRef(navigation);
     const unsubNotifications = notificationService.setupListeners((data) => {
       if (data?.bookingId || data?.requestId) {
-        navigation.navigate("IncomingRequests", { highlightId: data.bookingId || data.requestId });
+        if (roleRef.current === "recruiter") {
+          navigation.navigate("RequestsSent", { selectedRequestId: data.requestId || data.bookingId });
+        } else {
+          navigation.navigate("IncomingRequests", { highlightId: data.bookingId || data.requestId });
+        }
       }
     });
 
@@ -138,16 +152,29 @@ export function RootNavigator({
       if (!url) return;
       try {
         const parsed = Linking.parse(url);
+        const schemeOk =
+          parsed.scheme === "crewhive" ||
+          ((parsed.scheme === "https" || parsed.scheme === "http") &&
+            (!parsed.hostname || /^(www\.)?crewhive\.in$/i.test(parsed.hostname)));
+        if (!schemeOk) return;
         const path = parsed.path || "";
         if (path.includes("crew/")) {
           const segments = path.split("crew/")[1]?.split("/");
           const id = segments ? segments[0]?.replace(/\D/g, "") : null;
           if (id) {
-            navigation.navigate("CrewDetail", { crew: { id } });
+            navigation.navigate("CrewDetail", { crewId: id, crew: { id } });
           }
         }
       } catch (_) {}
     };
+
+    const backSub = BackHandler.addEventListener("hardwareBackPress", () => {
+      if (historyLenRef.current > 1) {
+        navigation.goBack();
+        return true;
+      }
+      return false;
+    });
 
     Linking.getInitialURL().then(handleDeepLink).catch(() => {});
     const linkingSub = Linking.addEventListener("url", (e) => handleDeepLink(e.url));
@@ -155,6 +182,7 @@ export function RootNavigator({
     return () => {
       if (unsubNotifications) unsubNotifications();
       if (linkingSub?.remove) linkingSub.remove();
+      backSub?.remove?.();
     };
   }, [navigation]);
 
@@ -198,7 +226,11 @@ export function RootNavigator({
       {showTabBar && (
         <BottomTabBar
           activeTab={currentScreenName}
-          onSelectTab={(tabName) => navigation.navigate(tabName)}
+          onSelectTab={(tabName) => {
+            if (tabName !== currentScreenName) {
+              navigation.reset({ routes: [{ name: tabName }] });
+            }
+          }}
           role={currentUser?.role || "crew"}
           language={language}
           t={t}

@@ -15,6 +15,23 @@ const isUrl = (s) => { try { const u = new URL(String(s).trim()); return u.proto
 const now = () => new Date().toISOString();
 const crewCol = () => getDb().collection("crew");
 
+function normalizeRoleToken(v) {
+  const n = norm(v);
+  if (n === "directionproduction") return "direction";
+  if (n === "ledvideowalls") return "ledvideo";
+  return n;
+}
+
+async function isBlockedBetween(a, b) {
+  if (!a || !b || a === b) return false;
+  const db = getDb();
+  const [ab, ba] = await Promise.all([
+    db.collection("blocks").doc(`${a}_${b}`).get(),
+    db.collection("blocks").doc(`${b}_${a}`).get(),
+  ]);
+  return ab.exists || ba.exists;
+}
+
 export async function getCrewDoc(id) {
   const s = await crewCol().doc(id).get();
   return s.exists ? { id: s.id, ...s.data() } : null;
@@ -56,9 +73,11 @@ export async function getMe(user) {
 }
 
 export async function getPublic(id, viewer) {
+  if (!id) throw Errors.badRequest("Valid crew ID is required");
   const c = await getCrewDoc(id);
   const mine = viewer && (viewer.id === id || viewer.isAdmin);
   if (!c || (!mine && (c.status !== "approved" || c.hidden === true))) throw Errors.notFound("Crew profile not found");
+  if (!mine && viewer?.id && (await isBlockedBetween(viewer.id, id))) throw Errors.notFound("Crew profile not found");
   return viewer?.id === id || viewer?.isAdmin ? { ...ownerCrew(c), ...completeness(c) } : publicCrew(c);
 }
 
@@ -67,7 +86,15 @@ export async function updateMe(user, u) {
   if (!c) throw Errors.notFound("Crew profile not found");
   const patch = {};
   const str = (k, max = 200) => { if (u[k] !== undefined) patch[k] = String(u[k]).trim().slice(0, max); };
-  ["name", "city", "district", "experience", "bio", "profileImage"].forEach((k) => str(k, k === "bio" ? 1000 : 200));
+  ["name", "city", "district", "experience", "bio"].forEach((k) => str(k, k === "bio" ? 1000 : 200));
+  if (u.profileImage !== undefined) {
+    if (u.profileImage === null || String(u.profileImage).trim() === "") patch.profileImage = null;
+    else {
+      const img = String(u.profileImage).trim();
+      if (!isUrl(img) || img.length > 1000) throw Errors.badRequest("profileImage must be a valid http(s) URL");
+      patch.profileImage = img;
+    }
+  }
   if (patch.name !== undefined && patch.name.length < 2) throw Errors.badRequest("Name must be at least 2 characters");
   if (Array.isArray(u.roles) && u.roles.length) { patch.roles = u.roles.map(String).slice(0, 10); patch.role = patch.roles[0]; }
   if (u.role !== undefined && !patch.role) patch.role = String(u.role);
@@ -139,18 +166,29 @@ export async function withdrawLocationConsent(user) {
 
 export async function search(f, viewer) {
   const snap = await crewCol().where("status", "==", "approved").get();
-  const roleN = norm(f.role), specN = norm(f.specialisation), cityN = norm(f.city), langN = norm(f.language), expN = norm(f.experience);
-  // exclude profiles the viewer blocked
-  const blocked = viewer ? new Set((await getDb().collection("blocks").where("blockerId", "==", viewer.id).get()).docs.map((d) => d.data().blockedId)) : new Set();
+  const roleN = normalizeRoleToken(f.role), specN = norm(f.specialisation), cityN = norm(f.city), expN = norm(f.experience);
+  const langList = String(f.language || "").split(",").map(norm).filter(Boolean);
+  // Exclude profiles blocked in either direction
+  let blocked = new Set();
+  if (viewer?.id) {
+    const [byMe, againstMe] = await Promise.all([
+      getDb().collection("blocks").where("blockerId", "==", viewer.id).get(),
+      getDb().collection("blocks").where("blockedId", "==", viewer.id).get(),
+    ]);
+    blocked = new Set([
+      ...byMe.docs.map((d) => d.data().blockedId),
+      ...againstMe.docs.map((d) => d.data().blockerId),
+    ]);
+  }
   let rows = snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((c) => !c.hidden && !blocked.has(c.id));
   const nowIso = now();
   rows = rows.filter((c) => {
     if (f.available && !isCurrentlyAvailable(c, nowIso)) return false;
-    if (roleN && ![c.role, ...(c.roles || []), ...(c.specialisations || [])].some((x) => { const n = norm(x); return n && (n.includes(roleN) || roleN.includes(n)); })) return false;
+    if (roleN && ![c.role, ...(c.roles || []), ...(c.specialisations || [])].some((x) => { const n = normalizeRoleToken(x); return n && (n.includes(roleN) || roleN.includes(n)); })) return false;
     if (specN && !(c.specialisations || []).some((x) => norm(x).includes(specN))) return false;
     if (cityN && !(norm(c.city).includes(cityN) || norm(c.district).includes(cityN) || c.travelWillingness === "kerala")) return false;
     if (expN && !norm(c.experience).includes(expN)) return false;
-    if (langN && !(c.languages || []).some((l) => norm(l).includes(langN))) return false;
+    if (langList.length && !(c.languages || []).some((l) => langList.some((x) => norm(l).includes(x)))) return false;
     if (f.minRate != null || f.maxRate != null) {
       const pub = publicCrew(c).ratePerDay;
       if (pub == null || (f.minRate != null && pub < f.minRate) || (f.maxRate != null && pub > f.maxRate)) return false;
@@ -164,8 +202,10 @@ export async function search(f, viewer) {
 
 /** Contact disclosure flow: approved recruiters only, audited. */
 export async function contactInfo(viewer, id) {
+  if (!id) throw Errors.badRequest("Valid crew ID is required");
   const c = await getCrewDoc(id);
   if (!c || c.status !== "approved" || c.hidden) throw Errors.notFound("Crew profile not found");
+  if (await isBlockedBetween(viewer.id, id)) throw Errors.notFound("Crew profile not found");
   await audit("crew_contact_viewed", viewer.id, id);
   return { phone: c.phone || `+${id}`, whatsappUrl: `https://wa.me/${id}` };
 }

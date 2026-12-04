@@ -45,14 +45,19 @@ export const env = {
 
   otp: {
     pepper: process.env.OTP_PEPPER || "",
-    // Configured test phone and fixed OTP for test team / QA review
-    testPhone: process.env.FIREBASE_TEST_PHONE || "+919876543210",
-    testPhoneId: digits(process.env.FIREBASE_TEST_PHONE || "919876543210"),
-    testOtp: process.env.FIREBASE_TEST_OTP || "123456",
-    allowTestOtp: process.env.ALLOW_TEST_OTP === "true" || process.env.LOCAL_AUTH_BYPASS === "true",
+    // Configured test phone and fixed OTP strictly disabled in production and test runners
+    testPhone: process.env.FIREBASE_TEST_PHONE || "",
+    testPhoneId: digits(process.env.FIREBASE_TEST_PHONE || ""),
+    testOtp: process.env.FIREBASE_TEST_OTP || "",
+    allowTestOtp:
+      !(APP_ENV === "production" || process.env.NODE_ENV === "production") &&
+      (process.env.ALLOW_TEST_OTP === "true" || process.env.LOCAL_AUTH_BYPASS === "true"),
     // Allowed only outside production; returns the OTP in the API response for local development.
-    devEcho: (process.env.OTP_DEV_ECHO === "true" || APP_ENV === "development") && APP_ENV !== "production",
-    perPhoneMax: APP_ENV === "test" ? 5 : parseInt(process.env.OTP_PER_PHONE_MAX || "15", 10),
+    devEcho:
+      !(APP_ENV === "production" || process.env.NODE_ENV === "production") &&
+      (process.env.OTP_DEV_ECHO === "true" || APP_ENV === "development"),
+    perPhoneMax: APP_ENV === "test" ? parseInt(process.env.OTP_MAX_PER_WINDOW || "5", 10) : parseInt(process.env.OTP_PER_PHONE_MAX || "5", 10),
+    perDeviceMax: APP_ENV === "test" ? 5 : parseInt(process.env.OTP_PER_DEVICE_MAX || "5", 10),
     perIpMax: APP_ENV === "test" ? 20 : parseInt(process.env.OTP_PER_IP_MAX || "60", 10),
     windowMs: 15 * 60 * 1000,
   },
@@ -92,9 +97,13 @@ export function validateEnv() {
     problems.push("FIRESTORE_EMULATOR_HOST and FIREBASE_AUTH_EMULATOR_HOST are required for emulator mode");
   }
   if (env.isProduction) {
+    if (APP_ENV !== "production") problems.push("APP_ENV must be 'production' when NODE_ENV=production");
     if (env.corsOrigins.length === 0) problems.push("CORS_ORIGINS must list the allowed web origins in production");
     if (env.otp.pepper.length < 16) problems.push("OTP_PEPPER (>=16 chars) is required in production");
     if (process.env.OTP_DEV_ECHO === "true") problems.push("OTP_DEV_ECHO must not be enabled in production");
+    if (process.env.ALLOW_TEST_OTP === "true" || process.env.LOCAL_AUTH_BYPASS === "true") {
+      problems.push("ALLOW_TEST_OTP / LOCAL_AUTH_BYPASS must not be enabled in production");
+    }
     if (!env.msg91.authKey) problems.push("MSG91_AUTH_KEY is required in production (OTP delivery)");
     if (env.superAdminIds.size === 0) problems.push("SUPER_ADMIN_PHONE is required in production");
   }

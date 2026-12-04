@@ -29,43 +29,52 @@ service cloud.firestore {
       );
     }
 
-    // users collection: owner or admin can read/write
+    // All application mutations and sensitive reads route through the verified Express API
+    // (Firebase Admin SDK bypasses rules). Client SDK access is strictly read-own / read-nothing.
     match /users/{userId} {
-      allow read: if isAuth() && (isOwner(userId) || isAdmin());
-      allow write: if isAuth() && (isOwner(userId) || isAdmin());
+      allow read: if isOwner(userId) || isAdmin();
+      allow write: if false;
     }
 
-    // crew collection: owner reads own, approved crew is readable by all auth users
     match /crew/{crewId} {
-      allow read: if isAuth();
-      allow write: if isAuth() && (isOwner(crewId) || isAdmin());
+      allow read: if isOwner(crewId) || isAdmin();
+      allow write: if false;
     }
 
-    // organizers collection: owner reads own, all auth users can read approved
     match /organizers/{orgId} {
-      allow read: if isAuth();
-      allow write: if isAuth() && (isOwner(orgId) || isAdmin());
+      allow read: if isOwner(orgId) || isAdmin();
+      allow write: if false;
     }
 
-    // employers (legacy alias for organizers)
     match /employers/{empId} {
-      allow read: if isAuth();
-      allow write: if isAuth() && (isOwner(empId) || isAdmin());
+      allow read: if isOwner(empId) || isAdmin();
+      allow write: if false;
     }
 
-    // bookings: crew and organizer involved can read/write
     match /bookings/{bookingId} {
-      allow read: if isAuth();
-      allow write: if isAuth();
+      allow read: if isAuth() && (
+        isOwner(resource.data.crewId) ||
+        isOwner(resource.data.organizerId) ||
+        isAdmin()
+      );
+      allow write: if false;
     }
 
-    // dedup: server-side only (admin SDK bypasses rules)
+    // Server-side internal collections
     match /dedup/{dedupId} {
       allow read, write: if false;
     }
 
-    // otpCodes: server-side only — never readable from client
     match /otpCodes/{docId} {
+      allow read, write: if false;
+    }
+
+    match /otpLimits/{docId} {
+      allow read, write: if false;
+    }
+
+    // Deny everything else by default to prevent accidental client-SDK exposure
+    match /{document=**} {
       allow read, write: if false;
     }
   }

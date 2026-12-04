@@ -94,11 +94,11 @@ export function RecruiterDashboardScreen({ navigation, language, onToggleLanguag
   // Real database metrics computed from requests
   const totalSent = requests.length;
   const acceptedCount = requests.reduce(
-    (acc, r) => acc + (r.candidates?.filter((c) => c.status === "accepted" || c.response === "YES").length || 0),
+    (acc, r) => acc + (r.candidates?.filter((c) => c.status === "accepted" || c.status === "confirmed_match" || c.response === "YES").length || 0),
     0
   );
   const pendingCount = requests.reduce(
-    (acc, r) => acc + (r.candidates?.filter((c) => c.status === "pending" || !c.response).length || 0),
+    (acc, r) => acc + (r.candidates?.filter((c) => c.status === "pending").length || 0),
     0
   );
   const declinedCount = requests.reduce(
@@ -186,7 +186,7 @@ export function RecruiterDashboardScreen({ navigation, language, onToggleLanguag
         <Card style={styles.actionHeroCard}>
           <Text style={styles.actionHeroTitle}>{tr("recruiter.urgentCrewNeeded", "Urgent Crew Needed?")}</Text>
           <Text style={styles.actionHeroDesc}>
-            {tr("recruiter.urgentCrewDesc", "Search technicians with 18-hour active availability or dispatch multi-candidate inquiries directly.")}
+            {tr("recruiter.urgentCrewDesc", "Search technicians with active 7-day availability or dispatch multi-candidate inquiries directly.")}
           </Text>
           <View style={styles.ctaRow}>
             <View style={{ flex: 1 }}>

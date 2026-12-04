@@ -20,6 +20,25 @@ async function log(entry) {
   try { await getDb().collection("whatsapp_deliveries").add({ ...entry, at: new Date().toISOString() }); } catch { /* best effort */ }
 }
 
+async function alertTeam(details) {
+  console.error("[WhatsApp ALERT] Permanent delivery failure:", JSON.stringify(details));
+  try {
+    const db = getDb();
+    const ts = new Date().toISOString();
+    await db.collection("system_alerts").add({ type: "whatsapp_delivery_failure", ...details, at: ts });
+    for (const adminId of env.superAdminIds) {
+      await db.collection("notifications").add({
+        userId: adminId,
+        type: "system_alert",
+        title: "WhatsApp Delivery Failure",
+        body: `Message (${details.template || details.kind}) failed after retry: ${details.error}`,
+        read: false,
+        createdAt: ts,
+      });
+    }
+  } catch { /* best effort */ }
+}
+
 export class WhatsAppAdapter {
   configured() { return !!(env.msg91.authKey && env.msg91.whatsappNumber) && !env.isTest && env.firebase.mode !== "mock"; }
 
@@ -31,11 +50,12 @@ export class WhatsAppAdapter {
       : { integrated_number: env.msg91.whatsappNumber, content_type: "text", payload: { to: phone, type: "text", text: { body } } };
     try {
       const r = await post(payload);
-      await log({ kind, to: phone, template: name || null, status: "accepted", attempt });
+      await log({ kind, toLast4: phone.slice(-4), template: name || null, status: "accepted", attempt, providerId: r?.data?.id || r?.request_id || null });
       return { success: true, providerResponse: r };
     } catch (err) {
       if (attempt === 1) return this.send(kind, to, name, body, 2); // retry once
-      await log({ kind, to: phone, template: name || null, status: "failed", error: err.message, attempt });
+      await log({ kind, toLast4: phone.slice(-4), template: name || null, status: "failed", error: err.message, attempt });
+      await alertTeam({ kind, toLast4: phone.slice(-4), template: name || null, error: err.message, attempt });
       return { success: false, reason: "provider_error", error: err.message, fallbackToInApp: true };
     }
   }

@@ -43,8 +43,8 @@ export function TermsPrivacyScreen({ navigation, language, onToggleLanguage, t }
           </Text>
           <Text style={styles.body}>
             {isMl
-              ? "ഇന്ത്യയിലെ ഡിജിറ്റൽ വ്യക്തിഗത വിവര സംരക്ഷണ നിയമം (DPDP Act 2023) പൂർണ്ണമായി പാലിക്കുന്നു. കൃത്യമായ GPS ലൊക്കേഷൻ ഒരിക്കലും ശേഖരിക്കുകയോ പങ്കിടുകയോ ഇല്ല. 18 മണിക്കൂർ ലഭ്യത ഓൺ ചെയ്യുമ്പോൾ ഏകദേശ ലൊക്കേഷൻ (~1.1 കി.മീ) മാത്രമേ ഉപയോഗിക്കൂ. അക്കൗണ്ട് ഡിലീറ്റ് ചെയ്യാനുള്ള പൂർണ്ണ അവകാശം നിങ്ങൾക്കുണ്ട്."
-              : "We adhere strictly to India's Digital Personal Data Protection Act (DPDP) 2023. We collect only minimal required information for service delivery. Exact high-precision GPS coordinates are never stored or shared; location is coarsely rounded to 2 decimal places (~1.1km) and active only during the temporary 18-hour availability window. You retain the right to complete erasure at any time via Settings."}
+              ? "ഇന്ത്യയിലെ ഡിജിറ്റൽ വ്യക്തിഗത വിവര സംരക്ഷണ നിയമം (DPDP Act 2023) പൂർണ്ണമായി പാലിക്കുന്നു. കൃത്യമായ GPS ലൊക്കേഷൻ ഒരിക്കലും ശേഖരിക്കുകയോ പങ്കിടുകയോ ഇല്ല. 7 ദിവസത്തെ ലഭ്യത ഓൺ ചെയ്യുമ്പോൾ ഏകദേശ ലൊക്കേഷൻ (~1.1 കി.മീ) മാത്രമേ ഉപയോഗിക്കൂ. അക്കൗണ്ട് ഡിലീറ്റ് ചെയ്യാനുള്ള പൂർണ്ണ അവകാശം നിങ്ങൾക്കുണ്ട്."
+              : "We adhere strictly to India's Digital Personal Data Protection Act (DPDP) 2023. We collect only minimal required information for service delivery. Exact high-precision GPS coordinates are never stored or shared; location is coarsely rounded to 2 decimal places (~1.1km) and updated only while the temporary 7-day availability window is active. You retain the right to complete erasure at any time via Settings."}
           </Text>
         </Card>
 
@@ -65,8 +65,8 @@ export function TermsPrivacyScreen({ navigation, language, onToggleLanguage, t }
           </Text>
           <Text style={styles.body}>
             {isMl
-              ? "ക്ര്യൂഹൈവ് ഉപകരണ ഇൻഷുറൻസോ വ്യക്തിഗത സുരക്ഷാ പരിരക്ഷയോ നൽകുന്നില്ല. ഇവന്റുകളിലെ ഉപകരണ കൈകാര്യം ചെയ്യലും സുരക്ഷാ കരാറുകളും ബന്ധപ്പെട്ട കക്ഷികൾ തമ്മിൽ നേരിട്ട് തീരുമാനിക്കേണ്ടതാണ്."
-              : "CrewHive is not an insurer, underwriter, or financial intermediary. The platform does not provide equipment insurance or personal accident coverage. All equipment handling, event safety, and booking agreements are negotiated directly between the respective parties."}
+              ? "ഉപകരണ കൈകാര്യം ചെയ്യൽ, വേദി സുരക്ഷ, കരാർ വ്യവസ്ഥകൾ എന്നിവ ക്രൂവും റിക്രൂട്ടർമാരും തമ്മിൽ നേരിട്ട് തീരുമാനിക്കേണ്ടതാണ്. ക്രൂഹൈവ് തൊഴിലുടമയോ ഗ്യാരന്ററോ ഇടനിലക്കാരനോ അല്ല."
+              : "All on-site equipment handling, safety protocols, and commercial booking terms are arranged directly between crew and recruiters. CrewHive operates strictly as a coordination platform and not as an employer, contractor, or guarantor."}
           </Text>
         </Card>
 

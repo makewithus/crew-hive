@@ -170,8 +170,8 @@ export default function AvailabilityToggle({
       setModalOpen(false);
       toast.success(
         isMl
-          ? "ലഭ്യത ഓണാക്കി! അടുത്ത 18 മണിക്കൂർ സജീവം."
-          : `Availability turned ON! Active for 18 hours in ${selectedCity}.`
+          ? "ലഭ്യത ഓണാക്കി! അടുത്ത 7 ദിവസത്തേക്ക് സജീവം."
+          : `Availability turned ON! Active for 7 days in ${selectedCity}.`
       );
       onChange?.({
         available: true,

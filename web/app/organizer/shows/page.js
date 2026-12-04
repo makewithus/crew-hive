@@ -51,7 +51,7 @@ export default function OrganizerShowsPage() {
   const [newTitle, setNewTitle] = useState("");
   const [newDate, setNewDate] = useState("");
   const [newLocation, setNewLocation] = useState("");
-  const [selectedRoles, setSelectedRoles] = useState(["Sound", "Lighting", "Camera", "Stage"]);
+  const [selectedRoles, setSelectedRoles] = useState(["Sound", "Lighting", "Camera", "Rigging and staging"]);
   const [creating, setCreating] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
 

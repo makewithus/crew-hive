@@ -46,7 +46,12 @@ export function CrewDashboardScreen({ navigation, language, onToggleLanguage, t 
     loadData();
   };
 
-  const completeness = profile ? computeProfileCompleteness(profile) : 60;
+  const completeness =
+    profile?.profileCompleteness !== undefined && profile?.profileCompleteness !== null
+      ? profile.profileCompleteness
+      : profile
+      ? computeProfileCompleteness(profile)
+      : 0;
   const isAvailable = Boolean(profile?.availableNow);
   const pendingRequestsCount = requests.filter((r) => r.status === "pending").length;
 
@@ -112,7 +117,7 @@ export function CrewDashboardScreen({ navigation, language, onToggleLanguage, t 
           </View>
         </Card>
 
-        {/* 18h Availability Toggle Hero Card */}
+        {/* 7-Day Availability Toggle Hero Card */}
         <Card
           style={[
             styles.availabilityCard,
@@ -132,18 +137,18 @@ export function CrewDashboardScreen({ navigation, language, onToggleLanguage, t 
               </Text>
             </View>
             {isAvailable && (
-              <Badge label={t("crew.eighteenHourWindow", "18-HR WINDOW")} variant="amber" size="sm" />
+              <Badge label={t("crew.sevenDayWindow", "7-DAY WINDOW")} variant="amber" size="sm" />
             )}
           </View>
 
           <Text style={styles.availDesc}>
             {isAvailable
               ? t("crew.visibleDesc", "You are visible to verified recruiters near {{city}}. Your broadcast expires automatically.").replace("{{city}}", profile?.coarseCity || profile?.city || "your base")
-              : t("crew.offlineDesc", "Toggle your 18-hour availability window to appear in urgent crew searches across Kerala.")}
+              : t("crew.offlineDesc", "Toggle your 7-day availability window to appear in urgent crew searches across Kerala.")}
           </Text>
 
           <Button
-            title={isAvailable ? t("crew.manageAvailability", "Manage / Turn Off Availability") : t("crew.activateAvailability", "Activate 18h Availability")}
+            title={isAvailable ? t("crew.manageAvailability", "Manage / Turn Off Availability") : t("crew.activateAvailability", "Activate 7-Day Availability")}
             variant={isAvailable ? "ghost" : "primary"}
             size="md"
             onPress={() => navigation.navigate("AvailabilityModal")}

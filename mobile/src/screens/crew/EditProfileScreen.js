@@ -45,12 +45,18 @@ const EXPERIENCE_OPTIONS = [
 ];
 
 const TRAVEL_OPTIONS = [
-  { id: "All Kerala", labelEn: "All Kerala", labelMl: "കേരളം മുഴുവൻ" },
-  { id: "Kochi + 50km", labelEn: "Kochi Hub", labelMl: "കൊച്ചി ഹബ്ബ്" },
-  { id: "Local District Only", labelEn: "Local District", labelMl: "സ്വന്തം ജില്ല" },
-  { id: "South Kerala", labelEn: "South Kerala", labelMl: "തെക്കൻ കേരളം" },
-  { id: "North Kerala", labelEn: "North Kerala", labelMl: "വടക്കൻ കേരളം" },
+  { id: "kerala", labelEn: "Anywhere in Kerala", labelMl: "കേരളം മുഴുവൻ" },
+  { id: "district", labelEn: "Within District", labelMl: "ജില്ലയ്ക്കുള്ളിൽ" },
+  { id: "local", labelEn: "Local City Only", labelMl: "നഗരപരിധി മാത്രം" },
 ];
+
+function normalizeTravelRadius(raw) {
+  const val = String(raw || "").trim().toLowerCase();
+  if (val === "kerala" || val.includes("kerala")) return "kerala";
+  if (val === "district" || val.includes("district")) return "district";
+  if (val === "local" || val.includes("local") || val.includes("50km")) return "local";
+  return "kerala";
+}
 
 const LANGUAGE_OPTIONS = [
   { id: "Malayalam", labelEn: "Malayalam", labelMl: "മലയാളം" },
@@ -76,8 +82,14 @@ export function EditProfileScreen({ navigation, route, language = "en", onToggle
   const [dayRate, setDayRate] = useState(existing.dayRate ? String(existing.dayRate) : "");
   const [showDayRate, setShowDayRate] = useState(existing.showDayRate ?? true);
   const [experience, setExperience] = useState(existing.experience || "2-5 years");
-  const [travelRadius, setTravelRadius] = useState(existing.travelRadius || "All Kerala");
-  const [portfolioUrl, setPortfolioUrl] = useState(existing.portfolioUrl || "");
+  const [travelRadius, setTravelRadius] = useState(normalizeTravelRadius(existing.travelRadius || existing.travelWillingness));
+  const initialPortfolioUrl =
+    existing.portfolioUrl ||
+    existing.portfolioLinks?.instagram ||
+    existing.portfolioLinks?.youtube ||
+    existing.portfolioLinks?.drive ||
+    "";
+  const [portfolioUrl, setPortfolioUrl] = useState(initialPortfolioUrl);
 
   // B3: Languages multi-select
   const [languages, setLanguages] = useState(
@@ -117,11 +129,10 @@ export function EditProfileScreen({ navigation, route, language = "en", onToggle
       }
 
       const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        mediaTypes: ["images"],
         allowsEditing: true,
         aspect: [1, 1],
         quality: 0.8,
-        base64: true,
       });
 
       if (result.canceled || !result.assets?.length) return;
@@ -137,27 +148,37 @@ export function EditProfileScreen({ navigation, route, language = "en", onToggle
 
       setUploadingPhoto(true);
       const cloudName = process.env.EXPO_PUBLIC_CLOUDINARY_CLOUD_NAME;
-      const uploadPreset = process.env.EXPO_PUBLIC_CLOUDINARY_UPLOAD_PRESET || "crewhive_default";
+      const uploadPreset = process.env.EXPO_PUBLIC_CLOUDINARY_UPLOAD_PRESET;
 
-      if (cloudName && asset.uri) {
+      if (!cloudName || !uploadPreset) {
+        toast.warning(
+          isMl
+            ? "ഫോട്ടോ അപ്‌ലോഡ് സേവനം ലഭ്യമല്ല. പ്രൊഫൈൽ വിവരങ്ങൾ മാത്രം സേവ് ചെയ്യാം."
+            : "Photo upload service is not configured yet. You can still update your other details.",
+          isMl ? "അപ്‌ലോഡ് ലഭ്യമല്ല" : "Upload Unavailable"
+        );
+        return;
+      }
+
+      if (asset.uri) {
+        const mime = asset.mimeType || "image/jpeg";
+        const ext = mime.includes("png") ? "png" : mime.includes("webp") ? "webp" : "jpg";
         const data = new FormData();
-        data.append("file", { uri: asset.uri, type: "image/jpeg", name: "profile.jpg" });
+        data.append("file", { uri: asset.uri, type: mime, name: `profile.${ext}` });
         data.append("upload_preset", uploadPreset);
 
-        const res = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/image/upload`, {
+        const res = await fetch(`https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/image/upload`, {
           method: "POST",
           body: data,
         });
-        const json = await res.json();
-        if (json.secure_url) {
-          setProfileImage(json.secure_url);
-        } else if (asset.base64) {
-          setProfileImage(`data:image/jpeg;base64,${asset.base64}`);
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok || !json.secure_url) {
+          throw new Error(
+            json?.error?.message ||
+              (isMl ? "ഫോട്ടോ അപ്‌ലോഡ് ചെയ്യാൻ കഴിഞ്ഞില്ല." : "Failed to upload photo. Please try again.")
+          );
         }
-      } else if (asset.base64) {
-        setProfileImage(`data:image/jpeg;base64,${asset.base64}`);
-      } else if (asset.uri) {
-        setProfileImage(asset.uri);
+        setProfileImage(json.secure_url);
       }
     } catch (err) {
       toast.error(err.message || "Failed to select photo", isMl ? "പിശക്" : "Error");
@@ -214,6 +235,16 @@ export function EditProfileScreen({ navigation, route, language = "en", onToggle
   const handleSave = async () => {
     if (!name.trim()) {
       setError(t ? t("crew.enterName", "Please enter your name") : "Please enter your name");
+      return;
+    }
+
+    const trimmedPortfolio = portfolioUrl.trim();
+    if (trimmedPortfolio && !/^https?:\/\/\S+/i.test(trimmedPortfolio)) {
+      const msg = isMl
+        ? "ദയവായി https:// അല്ലെങ്കിൽ http:// ൽ തുടങ്ങുന്ന ശരിയായ ലിങ്ക് നൽകുക."
+        : "Portfolio link must start with https:// or http://.";
+      setError(msg);
+      toast.warning(msg, isMl ? "ലിങ്ക് ശരിയല്ല" : "Invalid Link");
       return;
     }
 

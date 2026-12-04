@@ -378,7 +378,7 @@ const styles = StyleSheet.create({
   settingsBtnText: {
     flex: 1,
     fontSize: Typography.size.sm,
-    fontWeight: Typography.weight.semibold,
+    fontWeight: Typography.weight.semiBold,
     color: Colors.text.primary,
   },
   chevron: {
@@ -429,7 +429,7 @@ const styles = StyleSheet.create({
   },
   creditName: {
     fontSize: Typography.size.sm,
-    fontWeight: Typography.weight.semibold,
+    fontWeight: Typography.weight.semiBold,
     color: Colors.text.primary,
   },
   creditSub: {
@@ -519,6 +519,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   editBtn: {
+    width: "100%",
     marginTop: 8,
   },
 });

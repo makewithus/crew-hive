@@ -23,7 +23,8 @@ try {
   if (!isExpoGo) {
     Notifications.setNotificationHandler({
       handleNotification: async () => ({
-        shouldShowAlert: true,
+        shouldShowBanner: true,
+        shouldShowList: true,
         shouldPlaySound: true,
         shouldSetBadge: true,
       }),
@@ -73,8 +74,14 @@ class MobileNotificationService {
         return null;
       }
 
-      // Obtain Expo push token
-      const tokenResult = await Notifications.getExpoPushTokenAsync().catch(() => null);
+      // Obtain Expo push token (projectId required in EAS / standalone builds)
+      const projectId =
+        Constants.expoConfig?.extra?.eas?.projectId ||
+        Constants.easConfig?.projectId ||
+        undefined;
+      const tokenResult = await Notifications.getExpoPushTokenAsync(
+        projectId ? { projectId } : undefined
+      ).catch(() => null);
       const pushToken = tokenResult?.data;
 
       if (pushToken) {

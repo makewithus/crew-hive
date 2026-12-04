@@ -1,5 +1,6 @@
 /** FeatureAccess: one config doc (settings/feature_access) drives free/trial/paid for web AND mobile. */
 import { getDb } from "../config/firebase.js";
+import { Errors } from "../middleware/error.middleware.js";
 
 export const DEFAULT_CONFIG = {
   activeTier: "free", // free at launch; flip to "trial" without code changes
@@ -17,7 +18,7 @@ export async function getConfig() {
 export async function updateConfig(patch, actor) {
   const allowed = ["activeTier", "trialDurationDays", "enforceGatingInFree", "gatedFeatures", "supportContact", "inquiryWhatsapp"];
   const clean = Object.fromEntries(Object.entries(patch).filter(([k]) => allowed.includes(k)));
-  if (clean.activeTier && !["free", "trial", "paid"].includes(clean.activeTier)) throw Object.assign(new Error("invalid tier"), { statusCode: 400, code: "VALIDATION_ERROR" });
+  if (clean.activeTier && !["free", "trial", "paid"].includes(clean.activeTier)) throw Errors.badRequest("invalid tier");
   await getDb().collection("settings").doc("feature_access").set({ ...clean, updatedAt: new Date().toISOString(), updatedBy: actor }, { merge: true });
   return getConfig();
 }
@@ -39,6 +40,6 @@ export async function checkAccess(feature, recruiter = {}) {
 export async function gate(user, feature) {
   const o = (await getDb().collection("organizers").doc(user.id).get()).data() || {};
   const a = await checkAccess(feature, o);
-  if (!a.allowed) throw Object.assign(new Error(a.reason || "Feature not available on your plan"), { statusCode: 403, code: "FORBIDDEN" });
+  if (!a.allowed) throw Errors.forbidden(a.reason || "Feature not available on your plan");
   return a;
 }

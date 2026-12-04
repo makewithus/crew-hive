@@ -108,6 +108,23 @@ export async function handleIncomingMessage({ from, body, messageId = null }) {
   const userDoc = await db.collection("users").doc(id).get();
   if (userDoc.exists && userDoc.data()?.name) {
     const existing = userDoc.data();
+    const isYesReply = ["yes", "y", "accept", "അതെ"].includes(lower);
+    const isNoReply = ["no", "n", "decline", "ഇല്ല"].includes(lower);
+    if ((isYesReply || isNoReply) && existing.role === "crew") {
+      const pendingSnap = await db.collection("bookings").where("crewId", "==", id).get();
+      const pending = pendingSnap.docs
+        .map((d) => ({ id: d.id, ...d.data() }))
+        .filter((b) => b.status === "pending")
+        .sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
+      if (pending.length > 0) {
+        const res = await crewService.respond({ id, phone }, pending[0].id, isYesReply ? "accepted" : "declined", "whatsapp");
+        const ack = isYesReply
+          ? `✅ Confirmed! We let ${pending[0].recruiterName || "the recruiter"} know you are available for ${pending[0].workType || "this gig"} on ${pending[0].date}.`
+          : `Noted — we updated ${pending[0].recruiterName || "the recruiter"} that you're busy for ${pending[0].date}.`;
+        await whatsAppAdapter.sendText(phone, ack);
+        return { status: "booking_response", bookingId: pending[0].id, response: res.status };
+      }
+    }
     const welcomeBackMsg = `Welcome back to CrewHive, ${existing.name}! 👋\n\nYour profile is active. You can manage your availability, view incoming requests, and update your portfolio anytime on our web portal:\nhttps://crewhive.in`;
     await whatsAppAdapter.sendText(phone, welcomeBackMsg);
     return { status: "existing_user", id, message: welcomeBackMsg };
@@ -127,7 +144,7 @@ export async function handleIncomingMessage({ from, body, messageId = null }) {
       (r, i) => `${i + 1}. ${r.nameEn} (${r.nameMl || ""})`
     ).join("\n");
 
-    const reply = `👋 Welcome to CrewHive — Kerala's AV & Event Crew Network!\n\nLet's create your free profile in 30 seconds.\n\nReply with the NUMBER of your primary craft:\n${rolesListText}`;
+    const reply = `👋 Welcome to CrewHive — Kerala's AV & Event Crew Network!\n\nLet's create your free profile in 30 seconds.\nBy continuing, you agree to CrewHive Terms (crewhive.in/terms), Privacy Policy (crewhive.in/privacy), and community conduct.\n\nReply with the NUMBER of your primary craft:\n${rolesListText}`;
 
     await sessionRef.set({
       id,
@@ -217,7 +234,7 @@ export async function handleIncomingMessage({ from, body, messageId = null }) {
       updatedAt: now(),
     });
 
-    const successMsg = `🎉 Profile created successfully, ${fullName}!\n\n• Role: ${session.roleName || session.role}\n• City: ${session.city}\n• Status: Live on CrewHive\n\nYou can log in with your WhatsApp number (${phone}) at https://crewhive.in or the CrewHive mobile app to activate your 18h availability window and receive direct bookings!`;
+    const successMsg = `🎉 Profile created successfully, ${fullName}!\n\n• Role: ${session.roleName || session.role}\n• City: ${session.city}\n• Status: Live on CrewHive\n\nYou can log in with your WhatsApp number (${phone}) at https://crewhive.in or the CrewHive mobile app to activate your 7-day availability window and receive direct bookings!`;
     await whatsAppAdapter.sendText(phone, successMsg);
 
     return {

@@ -141,9 +141,10 @@ export function IncomingRequestsScreen({ navigation, language, onToggleLanguage,
   };
 
   const renderRequestItem = ({ item }) => {
-    const isPending = item.status === "pending" || !item.myResponse;
-    const isAccepted = item.myResponse === "YES" || item.status === "accepted";
+    const isPending = item.status === "pending";
+    const isAccepted = item.myResponse === "YES" || item.status === "accepted" || item.status === "confirmed_match";
     const isDeclined = item.myResponse === "NO" || item.status === "declined";
+    const isExpired = item.status === "expired" || item.status === "cancelled" || item.status === "no_response";
     const isActionLoading = actionLoadingId === item.id;
 
     const craftLookup = item.role ? findRoleOrSpecialisation(item.role, language) : null;
@@ -171,9 +172,11 @@ export function IncomingRequestsScreen({ navigation, language, onToggleLanguage,
                 ? (t ? t("crew.confirmedYesStatus", "CONFIRMED (YES)") : "CONFIRMED (YES)")
                 : isDeclined
                 ? (t ? t("crew.declinedNoStatus", "DECLINED (NO)") : "DECLINED (NO)")
+                : isExpired
+                ? (t ? t("crew.expiredStatus", "EXPIRED") : "EXPIRED")
                 : (t ? t("crew.pendingDecision", "PENDING") : "PENDING")
             }
-            variant={isAccepted ? "green" : isDeclined ? "neutral" : "amber"}
+            variant={isAccepted ? "green" : isDeclined || isExpired ? "neutral" : "amber"}
             size="sm"
           />
         </View>
@@ -249,6 +252,8 @@ export function IncomingRequestsScreen({ navigation, language, onToggleLanguage,
             <Text style={styles.respondedText}>
               {isAccepted
                 ? (t ? t("crew.inquiryAcceptedNotice", "You accepted this inquiry. Recruiter can contact you directly.") : "You accepted this inquiry. Recruiter can contact you directly.")
+                : isExpired
+                ? (t ? t("crew.inquiryExpiredNotice", "This inquiry has expired.") : "This inquiry has expired.")
                 : (t ? t("crew.inquiryDeclinedNotice", "You declined this inquiry.") : "You declined this inquiry.")}
             </Text>
           </View>
@@ -271,7 +276,7 @@ export function IncomingRequestsScreen({ navigation, language, onToggleLanguage,
       <View style={styles.content}>
         <FlatList
           data={requests}
-          keyExtractor={(item) => item.id || String(Math.random())}
+          keyExtractor={(item, index) => String(item.id || `req-${index}`)}
           renderItem={renderRequestItem}
           contentContainerStyle={styles.listContent}
           refreshControl={

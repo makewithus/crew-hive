@@ -25,6 +25,8 @@ export async function callExpress(request, { method = "GET", path, body, query }
   if (auth) headers.Authorization = auth;
   const fwd = request.headers.get("x-forwarded-for");
   if (fwd) headers["X-Forwarded-For"] = fwd;
+  const devId = request.headers.get("x-device-id");
+  if (devId) headers["X-Device-Id"] = devId;
   try {
     const res = await fetch(`${base}/api/v1${path}${qs}`, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(15000), cache: "no-store" });
     const json = await res.json().catch(() => null);

@@ -12,18 +12,20 @@ import Button from "../../components/common/Button.js";
 import Card from "../../components/common/Card.js";
 import Badge from "../../components/common/Badge.js";
 import { ConsoleFaderIcon, BriefcaseIcon } from "../../components/common/AvIcons.js";
+import { authService } from "../../services/authService.js";
 
-export function OnboardingSuccessScreen({ navigation, route, language, onToggleLanguage, t, onAuthSuccess }) {
-  const role = route?.params?.role || "crew";
-  const name = route?.params?.name || "Professional";
-  const city = route?.params?.city || "Kochi";
+export function OnboardingSuccessScreen({ navigation, route, currentUser, language, onToggleLanguage, t, onAuthSuccess }) {
+  const role = route?.params?.role || currentUser?.role || "crew";
+  const name = route?.params?.name || currentUser?.name || "Professional";
+  const city = route?.params?.city || currentUser?.city || "Kochi";
 
   const isRecruiter = role === "recruiter";
   const isMl = language === "ml";
 
   const handleContinue = () => {
     if (onAuthSuccess) {
-      onAuthSuccess({ role, name, city });
+      const baseUser = currentUser || authService.getCachedUser() || {};
+      onAuthSuccess({ ...baseUser, role, name, city });
     }
     if (isRecruiter) {
       navigation.reset({ routes: [{ name: "RecruiterDashboard" }] });

@@ -55,7 +55,11 @@ export function OtpVerificationScreen({ navigation, route, language, onToggleLan
     if (isVerifyingRef.current) return;
     const code = (codeOverride !== undefined ? codeOverride : otp).trim();
     if (code.length !== 6) {
-      setError("Please enter the 6-digit verification code");
+      setError(
+        language === "ml"
+          ? "ദയവായി 6 അക്ക സ്ഥിരീകരണ കോഡ് നൽകുക"
+          : "Please enter the 6-digit verification code"
+      );
       return;
     }
 
@@ -72,37 +76,27 @@ export function OtpVerificationScreen({ navigation, route, language, onToggleLan
           phone,
           role: targetRole,
         });
+      } else if (result.user?.role === "recruiter") {
+        if (onAuthSuccess) onAuthSuccess({ ...result.user, role: "recruiter" });
+        navigation.reset({ routes: [{ name: "RecruiterDashboard" }] });
+      } else if (result.user?.role === "crew") {
+        if (onAuthSuccess) onAuthSuccess({ ...result.user, role: "crew" });
+        navigation.reset({ routes: [{ name: "CrewDashboard" }] });
+      } else if (targetRole === "recruiter") {
+        navigation.navigate("RecruiterOnboarding", { phone, role: "recruiter" });
       } else {
-        // Returning user - check if they need role onboarding or can go to dashboard
-        const isRecruiterTarget = targetRole === "recruiter";
-        const hasRecruiterProfile = result.user?.role === "recruiter";
-        const hasCrewProfile = result.user?.role === "crew";
-
-        if (isRecruiterTarget) {
-          if (hasRecruiterProfile) {
-            if (onAuthSuccess) onAuthSuccess({ ...result.user, role: "recruiter" });
-            navigation.reset({ routes: [{ name: "RecruiterDashboard" }] });
-          } else {
-            // Existing account adding a recruiter profile
-            navigation.navigate("RecruiterOnboarding", { phone, role: "recruiter" });
-          }
-        } else {
-          if (hasCrewProfile) {
-            if (onAuthSuccess) onAuthSuccess({ ...result.user, role: "crew" });
-            navigation.reset({ routes: [{ name: "CrewDashboard" }] });
-          } else {
-            // Incomplete crew profile - resume craft selection
-            navigation.navigate("RoleSelection", { phone, role: "crew" });
-          }
-        }
+        navigation.navigate("RoleSelection", { phone, role: "crew" });
       }
     } catch (err) {
       let msg = err.response?.data?.error?.message;
       if (!msg) {
         if (err.message === "Network Error" || err.code === "ECONNABORTED" || err.code === "ERR_NETWORK") {
-          msg = "Network connection error. Please ensure the CrewHive API server is running.";
+          msg =
+            language === "ml"
+              ? "നെറ്റ്‌വർക്ക് കണക്ഷൻ പിശക്. ദയവായി ഇന്റർനെറ്റ് പരിശോധിക്കുക."
+              : "Network connection error. Please ensure the CrewHive API server is reachable.";
         } else {
-          msg = err.message || "Invalid verification code";
+          msg = err.message || (language === "ml" ? "സ്ഥിരീകരണ കോഡ് തെറ്റാണ്" : "Invalid verification code");
         }
       }
       setError(msg);

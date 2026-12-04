@@ -26,8 +26,9 @@ export function requestLogger(req, res, next) {
   const start = process.hrtime.bigint();
   const timestamp = new Date().toLocaleTimeString("en-IN", { hour12: false });
 
-  // Sanitize path and query for logging
-  const originalUrl = req.originalUrl || req.url;
+  // Sanitize path and query for logging (redact phone digits from paths)
+  const rawUrl = req.originalUrl || req.url;
+  const originalUrl = rawUrl.replace(/\/\d{10,15}(\/|$|\?)/g, "/***phone***$1");
 
   // Intercept response finish
   res.on("finish", () => {
@@ -57,8 +58,8 @@ export function requestLogger(req, res, next) {
       ? colors.red
       : colors.yellow;
 
-    // Extract user info if authenticated
-    const userTag = req.user?.id ? ` [User: ${req.user.id} (${req.user.role || "anon"})]` : "";
+    // Extract masked user info if authenticated
+    const userTag = req.user?.id ? ` [User: ***${req.user.id.slice(-4)} (${req.user.role || "anon"})]` : "";
     const clientTag = req.headers["x-client"] ? ` [Client: ${req.headers["x-client"]}]` : "";
 
     console.log(

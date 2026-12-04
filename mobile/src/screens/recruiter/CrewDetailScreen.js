@@ -3,9 +3,9 @@
  * Recruiter view of technician profile with direct availability dispatch and shortlisting.
  */
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { View, Text, StyleSheet, ScrollView, Share, Modal, TouchableOpacity, TextInput, Image } from "react-native";
+import { View, Text, StyleSheet, ScrollView, Share, Modal, TouchableOpacity, Image, ActivityIndicator } from "react-native";
 import { Colors, Radius, Typography, Dimensions } from "../../constants/theme.js";
 import Header from "../../components/common/Header.js";
 import Card from "../../components/common/Card.js";
@@ -17,8 +17,11 @@ import { getCraftIcon, MapPinIcon, ShieldCheckIcon } from "../../components/comm
 import { recruiterService } from "../../services/recruiterService.js";
 import { findRoleOrSpecialisation, LAUNCH_CITIES, KERALA_DISTRICTS } from "@crew-hive/shared";
 
-export function CrewDetailScreen({ navigation, route, language, onToggleLanguage, t }) {
-  const crew = route?.params?.crew || {};
+export function CrewDetailScreen({ navigation, route, currentUser, language, onToggleLanguage, t }) {
+  const initialCrew = route?.params?.crew || {};
+  const targetId = route?.params?.crewId || initialCrew.id;
+  const [crew, setCrew] = useState(initialCrew);
+  const [loadingProfile, setLoadingProfile] = useState(!initialCrew?.name && Boolean(targetId));
   const [saving, setSaving] = useState(false);
   const [reportModalVisible, setReportModalVisible] = useState(false);
   const [reportReason, setReportReason] = useState("inappropriate_content");
@@ -26,6 +29,28 @@ export function CrewDetailScreen({ navigation, route, language, onToggleLanguage
   const [submittingReport, setSubmittingReport] = useState(false);
 
   const isMl = language === "ml";
+  const isRecruiter = currentUser?.role === "recruiter";
+
+  useEffect(() => {
+    let active = true;
+    if (!targetId) {
+      setLoadingProfile(false);
+      return;
+    }
+    if (!initialCrew?.name) setLoadingProfile(true);
+    recruiterService
+      .getCrewDetail(targetId)
+      .then((fresh) => {
+        if (active && fresh) setCrew(fresh);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setLoadingProfile(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [targetId, initialCrew?.name]);
 
   const craftLookup = crew.primaryRole ? findRoleOrSpecialisation(crew.primaryRole, language) : null;
   const craftDisplay = (craftLookup?.label || (crew.primaryRole || "Technician")).replace(/_/g, " ").toUpperCase();
@@ -275,22 +300,41 @@ export function CrewDetailScreen({ navigation, route, language, onToggleLanguage
         )}
 
         {/* Actions */}
+        {loadingProfile ? (
+          <View style={{ paddingVertical: 24, alignItems: "center" }}>
+            <ActivityIndicator size="large" color={Colors.accent.amber} />
+          </View>
+        ) : null}
         <View style={styles.actionButtons}>
-          <Button
-            title={t ? t("recruiter.dispatchInquiryBtn", "Dispatch Availability Inquiry") : "Dispatch Availability Inquiry"}
-            variant="primary"
-            size="lg"
-            onPress={handleDispatchInquiry}
-            style={{ marginBottom: 10 }}
-          />
+          {isRecruiter && (
+            <>
+              <Button
+                title={t ? t("recruiter.dispatchInquiryBtn", "Dispatch Availability Inquiry") : "Dispatch Availability Inquiry"}
+                variant="primary"
+                size="lg"
+                onPress={handleDispatchInquiry}
+                style={{ marginBottom: 10 }}
+              />
 
-          <Button
-            title={saving ? (t ? t("recruiter.saving", "Saving...") : "Saving...") : (t ? t("recruiter.saveToShortlist", "Save to Shortlist") : "Save to Shortlist")}
-            variant="outline"
-            size="md"
-            onPress={handleSaveToShortlist}
-            style={{ marginBottom: 10 }}
-          />
+              <Button
+                title={saving ? (t ? t("recruiter.saving", "Saving...") : "Saving...") : (t ? t("recruiter.saveToShortlist", "Save to Shortlist") : "Save to Shortlist")}
+                variant="outline"
+                size="md"
+                onPress={handleSaveToShortlist}
+                style={{ marginBottom: 10 }}
+              />
+            </>
+          )}
+
+          {!currentUser && (
+            <Button
+              title={isMl ? "റിക്വസ്റ്റ് അയയ്ക്കാൻ സൈൻ ഇൻ ചെയ്യുക" : "Sign In as Recruiter to Contact"}
+              variant="primary"
+              size="lg"
+              onPress={() => navigation.navigate("PhoneAuth", { role: "recruiter" })}
+              style={{ marginBottom: 10 }}
+            />
+          )}
 
           <Button
             title={isMl ? "പ്രൊഫൈൽ ഷെയർ ചെയ്യുക (Share)" : "Share Profile"}
@@ -299,17 +343,19 @@ export function CrewDetailScreen({ navigation, route, language, onToggleLanguage
             onPress={handleShareProfile}
           />
 
-          <View style={styles.safetyRow}>
-            <TouchableOpacity onPress={() => setReportModalVisible(true)} style={styles.safetyBtn}>
-              <Text style={styles.safetyBtnText}>{isMl ? "പ്രൊഫൈൽ റിപ്പോർട്ട് ചെയ്യുക" : "Report Profile"}</Text>
-            </TouchableOpacity>
-            <Text style={styles.safetyDivider}>•</Text>
-            <TouchableOpacity onPress={handleBlockProfile} style={styles.safetyBtn}>
-              <Text style={[styles.safetyBtnText, { color: Colors.semantic.error }]}>
-                {isMl ? "ടെക്നീഷ്യനെ ബ്ലോക്ക് ചെയ്യുക" : "Block Technician"}
-              </Text>
-            </TouchableOpacity>
-          </View>
+          {currentUser && (
+            <View style={styles.safetyRow}>
+              <TouchableOpacity onPress={() => setReportModalVisible(true)} style={styles.safetyBtn}>
+                <Text style={styles.safetyBtnText}>{isMl ? "പ്രൊഫൈൽ റിപ്പോർട്ട് ചെയ്യുക" : "Report Profile"}</Text>
+              </TouchableOpacity>
+              <Text style={styles.safetyDivider}>•</Text>
+              <TouchableOpacity onPress={handleBlockProfile} style={styles.safetyBtn}>
+                <Text style={[styles.safetyBtnText, { color: Colors.semantic.error }]}>
+                  {isMl ? "ടെക്നീഷ്യനെ ബ്ലോക്ക് ചെയ്യുക" : "Block Technician"}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          )}
         </View>
 
         {/* Report Profile Modal */}
@@ -431,7 +477,7 @@ const styles = StyleSheet.create({
   },
   creditName: {
     fontSize: Typography.size.sm,
-    fontWeight: Typography.weight.semibold,
+    fontWeight: Typography.weight.semiBold,
     color: Colors.text.primary,
   },
   creditSub: {

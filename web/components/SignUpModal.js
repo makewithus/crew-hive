@@ -103,7 +103,7 @@ export default function SignUpModal({ open, onClose, defaultRole = null }) {
   const [otp, setOtp] = useState("");
   const [loading, setLoading] = useState(false);
   const [toast, setToast] = useState(null);
-  const [consentOk, setConsentOk] = useState(true);
+  const [consentOk, setConsentOk] = useState(false);
   const [resendTimer, setResendTimer] = useState(0);
 
   // Crew form
@@ -134,6 +134,7 @@ export default function SignUpModal({ open, onClose, defaultRole = null }) {
       setOtp("");
       setLoading(false);
       setToast(null);
+      setConsentOk(false);
       setResendTimer(0);
       setCrewForm({ name: "", city: "", cityOther: "", crewRole: "", crewRoleOther: "", experience: "" });
       setOrgForm({ name: "", companyName: "", city: "", cityOther: "", requirements: "" });
@@ -345,6 +346,14 @@ export default function SignUpModal({ open, onClose, defaultRole = null }) {
           : "Please select your experience level."
       );
 
+    if (!consentOk)
+      return showToast(
+        "error",
+        isMalayalam
+          ? "ദയവായി നിബന്ധനകളും സ്വകാര്യതാ നയവും പെരുമാറ്റച്ചട്ടവും അംഗീകരിക്കുക."
+          : "Please accept the Terms, Privacy Policy & Acceptable Behaviour."
+      );
+
     setLoading(true);
     try {
       const finalCity = crewForm.city === "Other" ? crewForm.cityOther.trim() : crewForm.city;
@@ -410,6 +419,14 @@ export default function SignUpModal({ open, onClose, defaultRole = null }) {
       return showToast(
         "error",
         isMalayalam ? "നിങ്ങളുടെ നഗരം രേഖപ്പെടുത്തുക." : "Please enter your city."
+      );
+
+    if (!consentOk)
+      return showToast(
+        "error",
+        isMalayalam
+          ? "ദയവായി നിബന്ധനകളും സ്വകാര്യതാ നയവും പെരുമാറ്റച്ചട്ടവും അംഗീകരിക്കുക."
+          : "Please accept the Terms, Privacy Policy & Acceptable Behaviour."
       );
 
     setLoading(true);
@@ -807,9 +824,45 @@ export default function SignUpModal({ open, onClose, defaultRole = null }) {
                   </div>
                 </Field>
 
+                <label className="flex items-start gap-2.5 p-3 rounded-xl bg-muted/40 border border-border/60 cursor-pointer text-xs text-muted-foreground leading-relaxed">
+                  <input
+                    type="checkbox"
+                    checked={consentOk}
+                    onChange={(e) => setConsentOk(e.target.checked)}
+                    className="mt-0.5 w-4 h-4 rounded border-border accent-primary shrink-0 cursor-pointer"
+                  />
+                  <span>
+                    {isMalayalam ? (
+                      <>
+                        ഞാൻ{" "}
+                        <a href="/terms" target="_blank" rel="noopener noreferrer" className="text-primary underline">
+                          സേവന നിബന്ധനകൾ
+                        </a>
+                        ,{" "}
+                        <a href="/privacy" target="_blank" rel="noopener noreferrer" className="text-primary underline">
+                          സ്വകാര്യതാ നയം
+                        </a>{" "}
+                        എന്നിവയും തൊഴിൽ പെരുമാറ്റച്ചട്ടവും അംഗീകരിക്കുന്നു.
+                      </>
+                    ) : (
+                      <>
+                        I agree to CrewHive&apos;s{" "}
+                        <a href="/terms" target="_blank" rel="noopener noreferrer" className="text-primary underline">
+                          Terms
+                        </a>
+                        ,{" "}
+                        <a href="/privacy" target="_blank" rel="noopener noreferrer" className="text-primary underline">
+                          Privacy Policy
+                        </a>{" "}
+                        and Acceptable Behaviour guidelines.
+                      </>
+                    )}
+                  </span>
+                </label>
+
                 <button
                   type="submit"
-                  disabled={loading}
+                  disabled={loading || !consentOk}
                   className="w-full flex items-center justify-center gap-2 bg-primary text-primary-foreground font-semibold py-2.5 min-h-[44px] rounded-xl hover:bg-primary/90 transition-all disabled:opacity-60 disabled:cursor-not-allowed mt-1 cursor-pointer"
                 >
                   {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
@@ -909,9 +962,45 @@ export default function SignUpModal({ open, onClose, defaultRole = null }) {
                   />
                 </Field>
 
+                <label className="flex items-start gap-2.5 p-3 rounded-xl bg-muted/40 border border-border/60 cursor-pointer text-xs text-muted-foreground leading-relaxed">
+                  <input
+                    type="checkbox"
+                    checked={consentOk}
+                    onChange={(e) => setConsentOk(e.target.checked)}
+                    className="mt-0.5 w-4 h-4 rounded border-border accent-primary shrink-0 cursor-pointer"
+                  />
+                  <span>
+                    {isMalayalam ? (
+                      <>
+                        ഞാൻ{" "}
+                        <a href="/terms" target="_blank" rel="noopener noreferrer" className="text-primary underline">
+                          സേവന നിബന്ധനകൾ
+                        </a>
+                        ,{" "}
+                        <a href="/privacy" target="_blank" rel="noopener noreferrer" className="text-primary underline">
+                          സ്വകാര്യതാ നയം
+                        </a>{" "}
+                        എന്നിവയും തൊഴിൽ പെരുമാറ്റച്ചട്ടവും അംഗീകരിക്കുന്നു.
+                      </>
+                    ) : (
+                      <>
+                        I agree to CrewHive&apos;s{" "}
+                        <a href="/terms" target="_blank" rel="noopener noreferrer" className="text-primary underline">
+                          Terms
+                        </a>
+                        ,{" "}
+                        <a href="/privacy" target="_blank" rel="noopener noreferrer" className="text-primary underline">
+                          Privacy Policy
+                        </a>{" "}
+                        and Acceptable Behaviour guidelines.
+                      </>
+                    )}
+                  </span>
+                </label>
+
                 <button
                   type="submit"
-                  disabled={loading}
+                  disabled={loading || !consentOk}
                   className="w-full flex items-center justify-center gap-2 bg-primary text-primary-foreground font-semibold py-2.5 min-h-[44px] rounded-xl hover:bg-primary/90 transition-all disabled:opacity-60 disabled:cursor-not-allowed mt-1 cursor-pointer"
                 >
                   {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : null}

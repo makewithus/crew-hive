@@ -20,11 +20,17 @@ describe("Fail-closed startup (Test 8)", () => {
     assert.match(r.stderr, /FIREBASE_ADMIN_PROJECT_ID is required/);
     assert.ok(!r.stderr.includes("SECRETSECRET") && !r.stdout.includes("SECRETSECRET"));
   });
-  it("production refuses dev OTP echo and missing CORS/pepper", () => {
-    const r = run({ APP_ENV: "production", OTP_DEV_ECHO: "true" });
+  it("production refuses dev OTP echo, test bypass flags, and missing CORS/pepper", () => {
+    const r = run({ APP_ENV: "production", OTP_DEV_ECHO: "true", ALLOW_TEST_OTP: "true" });
     assert.notEqual(r.status, 0);
     assert.match(r.stderr, /OTP_DEV_ECHO must not be enabled in production/);
+    assert.match(r.stderr, /ALLOW_TEST_OTP \/ LOCAL_AUTH_BYPASS must not be enabled in production/);
     assert.match(r.stderr, /CORS_ORIGINS/);
+  });
+  it("NODE_ENV=production without APP_ENV=production refuses to start", () => {
+    const r = run({ NODE_ENV: "production" });
+    assert.notEqual(r.status, 0);
+    assert.match(r.stderr, /APP_ENV must be 'production' when NODE_ENV=production/);
   });
   it("development without credentials also fails (no silent in-memory fallback anywhere)", () => {
     const r = run({ APP_ENV: "development" });

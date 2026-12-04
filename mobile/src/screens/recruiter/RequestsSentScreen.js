@@ -84,19 +84,26 @@ export function RequestsSentScreen({ navigation, language, onToggleLanguage, t }
 
   const handleCall = (phone) => {
     if (!phone) return;
-    Linking.openURL(`tel:${phone.replace(/\D/g, "")}`);
+    const sanitized = String(phone).trim().replace(/[^\d+]/g, "");
+    Linking.openURL(`tel:${sanitized}`).catch(() => {
+      toast.info(isMl ? `വിളിക്കുക: ${phone}` : `Call ${phone}`, isMl ? "സമ്പർക്കം" : "Contact");
+    });
   };
 
   const handleWhatsApp = (phone, title) => {
     if (!phone) return;
     const clean = phone.replace(/\D/g, "");
     const msg = encodeURIComponent(`Hi! Following up regarding the CrewHive booking for "${title}".`);
-    Linking.openURL(`https://wa.me/${clean}?text=${msg}`);
+    Linking.openURL(`https://wa.me/${clean}?text=${msg}`).catch(() => {
+      toast.info(isMl ? `വാട്സ്ആപ്പ്: ${phone}` : `WhatsApp ${phone}`, isMl ? "സമ്പർക്കം" : "Contact");
+    });
   };
 
   const renderRequestCard = ({ item }) => {
     const candidates = item.candidates || [];
-    const acceptedCandidates = candidates.filter((c) => c.status === "accepted" || c.response === "YES");
+    const acceptedCandidates = candidates.filter(
+      (c) => c.status === "accepted" || c.status === "confirmed_match" || c.response === "YES"
+    );
     const hasAccepted = acceptedCandidates.length > 0;
 
     return (
@@ -128,8 +135,9 @@ export function RequestsSentScreen({ navigation, language, onToggleLanguage, t }
 
         <View style={styles.candidatesList}>
           {candidates.map((cand, idx) => {
-            const isYes = cand.status === "accepted" || cand.response === "YES";
+            const isYes = cand.status === "accepted" || cand.status === "confirmed_match" || cand.response === "YES";
             const isNo = cand.status === "declined" || cand.response === "NO";
+            const isNoResponse = cand.status === "no_response" || cand.status === "expired";
 
             return (
               <View
@@ -146,9 +154,11 @@ export function RequestsSentScreen({ navigation, language, onToggleLanguage, t }
 
                 <View style={styles.candStatus}>
                   {isYes ? (
-                    <Badge label={isMl ? "ലഭ്യമാണ് (YES)" : "AVAILABLE (YES)"} variant="green" size="sm" />
+                    <Badge label={cand.status === "confirmed_match" ? (isMl ? "സ്ഥിരീകരിച്ചു" : "CONFIRMED") : (isMl ? "ലഭ്യമാണ് (YES)" : "AVAILABLE (YES)")} variant="green" size="sm" />
                   ) : isNo ? (
                     <Badge label={isMl ? "ലഭ്യമല്ല (NO)" : "DECLINED (NO)"} variant="neutral" size="sm" />
+                  ) : isNoResponse ? (
+                    <Badge label={isMl ? "പ്രതികരണമില്ല" : "NO RESPONSE"} variant="neutral" size="sm" />
                   ) : (
                     <Badge label={isMl ? "മറുപടി കാക്കുന്നു" : "PENDING PING"} variant="amber" size="sm" />
                   )}

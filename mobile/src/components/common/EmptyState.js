@@ -12,18 +12,20 @@ export function EmptyState({
   title,
   description,
   actionTitle = null,
+  actionLabel = null,
   onAction = null,
   icon = null,
   style = null,
 }) {
+  const resolvedActionTitle = actionTitle || actionLabel;
   return (
     <View style={[styles.container, style]}>
       {icon && <View style={styles.iconContainer}>{icon}</View>}
       <Text style={styles.title}>{title}</Text>
       <Text style={styles.description}>{description}</Text>
-      {actionTitle && onAction && (
+      {resolvedActionTitle && onAction && (
         <Button
-          title={actionTitle}
+          title={resolvedActionTitle}
           onPress={onAction}
           variant="primary"
           size="sm"

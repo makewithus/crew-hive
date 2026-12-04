@@ -5,7 +5,7 @@
 
 import React, { useState } from "react";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from "react-native";
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, KeyboardAvoidingView, Platform } from "react-native";
 import { Colors, Radius, Typography, Dimensions } from "../../constants/theme.js";
 import Header from "../../components/common/Header.js";
 import Input from "../../components/common/Input.js";
@@ -24,7 +24,7 @@ export function CreateRequestScreen({ navigation, route, language, onToggleLangu
   const preselectedCity = route?.params?.preselectedCity;
 
   const [projectTitle, setProjectTitle] = useState("");
-  const [role, setRole] = useState(preselectedRole || "sound_engineer");
+  const [role, setRole] = useState(preselectedRole || "sound");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [location, setLocation] = useState(preselectedCity || "Kochi");
@@ -38,11 +38,13 @@ export function CreateRequestScreen({ navigation, route, language, onToggleLangu
 
   const handleSend = async () => {
     if (!projectTitle.trim()) {
-      setError("Please provide a project or event title");
+      const msg = isMl ? "ദയവായി ഇവന്റിന്റെ പേര് നൽകുക" : "Please provide a project or event title";
+      setError(msg);
       return;
     }
     if (!startDate.trim()) {
-      setError("Please specify the call dates");
+      const msg = isMl ? "ദയവായി ആരംഭ തീയതി തിരഞ്ഞെടുക്കുക" : "Please specify the call dates";
+      setError(msg);
       return;
     }
 
@@ -51,6 +53,7 @@ export function CreateRequestScreen({ navigation, route, language, onToggleLangu
 
     try {
       const candidateIds = preselectedCrew?.id ? [preselectedCrew.id] : undefined;
+      const numericBudget = budget ? Number(budget) : undefined;
 
       await recruiterService.createRequest({
         projectTitle: projectTitle.trim(),
@@ -59,7 +62,7 @@ export function CreateRequestScreen({ navigation, route, language, onToggleLangu
         endDate: endDate.trim() || startDate.trim(),
         dates: `${startDate.trim()}${endDate.trim() ? ` - ${endDate.trim()}` : ""}`,
         location,
-        dayRateOffered: budget ? Number(budget) : undefined,
+        dayRateOffered: Number.isFinite(numericBudget) && numericBudget > 0 ? numericBudget : undefined,
         notes: notes.trim() || undefined,
         candidateIds,
       });
@@ -94,11 +97,16 @@ export function CreateRequestScreen({ navigation, route, language, onToggleLangu
         onToggleLanguage={onToggleLanguage}
       />
 
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+      >
       <ScrollView
         contentContainerStyle={[
           styles.content,
           { paddingBottom: Math.max(insets.bottom, 24) + 32 },
         ]}
+        keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
         {preselectedCrew && (
@@ -235,7 +243,7 @@ export function CreateRequestScreen({ navigation, route, language, onToggleLangu
           onChangeText={setNotes}
           multiline
           numberOfLines={3}
-          style={{ height: 80 }}
+          inputStyle={{ minHeight: 88 }}
         />
 
         {/* Capped candidate notice */}
@@ -260,6 +268,7 @@ export function CreateRequestScreen({ navigation, route, language, onToggleLangu
           style={styles.submitBtn}
         />
       </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
@@ -346,7 +355,7 @@ const styles = StyleSheet.create({
   },
   cityText: {
     fontSize: 12,
-    fontWeight: Typography.weight.semibold,
+    fontWeight: Typography.weight.semiBold,
     color: Colors.text.secondary,
     textAlign: "center",
   },

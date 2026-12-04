@@ -41,7 +41,12 @@ class MobileAuthService {
       } catch (err) {
         // If native module isn't linked (e.g. Expo Go), fall back to backend OTP endpoint
         const msg = String(err?.message || "");
-        const isUnlinked = msg.includes("NativeModule") || msg.includes("RNFBAppModule") || msg.includes("not installed natively");
+        const isUnlinked =
+          msg.includes("NativeModule") ||
+          msg.includes("RNFBAppModule") ||
+          msg.includes("RNFBAuthModule") ||
+          msg.includes("could not be found") ||
+          msg.includes("not installed natively");
         if (!isUnlinked) {
           const friendly = FRIENDLY_FIREBASE_ERRORS[err?.code] || err?.message || "Failed to send OTP";
           throw new ApiError(friendly, { status: 400, code: err?.code || "FIREBASE_AUTH_ERROR" });
@@ -56,16 +61,18 @@ class MobileAuthService {
   async verifyOtp(phone, otp) {
     let d;
     if (this._firebaseConfirmation) {
+      const confirmation = this._firebaseConfirmation;
+      let idToken = null;
       try {
-        const cred = await this._firebaseConfirmation.confirm(String(otp).trim());
-        const idToken = await cred.user.getIdToken();
-        d = await api.post("/auth/firebase-login", { idToken }, { auth: false });
+        const cred = await confirmation.confirm(String(otp).trim());
+        idToken = await cred.user.getIdToken();
         this._firebaseConfirmation = null;
       } catch (err) {
         if (err instanceof ApiError) throw err;
         const friendly = FRIENDLY_FIREBASE_ERRORS[err?.code] || err?.message || "Incorrect OTP. Please check and try again.";
         throw new ApiError(friendly, { status: 401, code: err?.code || "INVALID_OTP" });
       }
+      d = await api.post("/auth/firebase-login", { idToken }, { auth: false });
     } else {
       d = await api.post("/auth/otp/verify", { phone, otp }, { auth: false });
     }

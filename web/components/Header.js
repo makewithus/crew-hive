@@ -13,7 +13,7 @@ import { Menu, X, Search } from "lucide-react";
 import { toast } from "sonner";
 
 export const Header = () => {
-  const { currentUser, userRole, logout } = useAuth();
+  const { currentUser, userPhone, userRole, logout } = useAuth();
   const { t, locale } = useLanguage();
   const isMl = locale === "ml";
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -134,7 +134,7 @@ export const Header = () => {
               {currentUser ? (
                 <>
                   <span className="text-xs text-muted-foreground font-mono hidden xl:inline-block">
-                    {currentUser.phoneNumber}
+                    {userPhone || currentUser?.phoneNumber}
                   </span>
                   <Button
                     type="button"

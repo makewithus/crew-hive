@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { useAuth } from "@/hooks/useAuth";
 
@@ -14,7 +14,7 @@ const PUBLIC_PATHS = [
   "/crew/verify",
 ];
 
-export const AuthGuard = ({ children, requiredRole = null }) => {
+export const AuthGuard = ({ children, requiredRole = null, allowedRoles = null }) => {
   const {
     currentUser,
     userRole: authUserRole,
@@ -28,10 +28,12 @@ export const AuthGuard = ({ children, requiredRole = null }) => {
   const router = useRouter();
   const pathname = usePathname();
 
-  // Read role with fallback to sessionStorage if auth state is still resolving
-  const userRole =
-    authUserRole ||
-    (typeof window !== "undefined" ? sessionStorage.getItem("crewhive_user_role") : null);
+  const userRole = authUserRole;
+  const allowedKey = Array.isArray(allowedRoles) && allowedRoles.length > 0 ? allowedRoles.join(",") : "";
+  const acceptedRoles = useMemo(
+    () => (allowedKey ? allowedKey.split(",") : requiredRole ? [requiredRole] : null),
+    [allowedKey, requiredRole]
+  );
 
   useEffect(() => {
     if (loading) return;
@@ -46,23 +48,23 @@ export const AuthGuard = ({ children, requiredRole = null }) => {
     if (isAdmin) return;
 
     // If authenticated but userRole is missing, attempt to refresh role from server
-    if (requiredRole && !userRole && refreshUser) {
+    if (acceptedRoles && !userRole && refreshUser) {
       refreshUser().then((res) => {
         if (!res?.role) {
           // If no profile exists yet, redirect to onboarding
-          if (requiredRole === "crew") router.push("/crew/onboarding");
-          else if (requiredRole === "organizer") router.push("/recruiter/register");
+          if (acceptedRoles.includes("crew")) router.push("/crew/onboarding");
+          else if (acceptedRoles.includes("organizer")) router.push("/recruiter/register");
         }
       });
       return;
     }
 
     // Role mismatch → redirect to the correct dashboard
-    if (requiredRole && userRole && userRole !== requiredRole) {
+    if (acceptedRoles && userRole && !acceptedRoles.includes(userRole)) {
       if (userRole === "crew") router.push("/crew/dashboard");
       else if (userRole === "organizer" || userRole === "employer")
         router.push("/organizer/dashboard");
-      else if (userRole === "admin") router.push("/admin");
+      else if (userRole === "admin") router.push("/admin/dashboard");
       return;
     }
   }, [
@@ -73,7 +75,7 @@ export const AuthGuard = ({ children, requiredRole = null }) => {
     userApproved,
     isAdmin,
     isSuperAdmin,
-    requiredRole,
+    acceptedRoles,
     router,
     pathname,
     refreshUser,
@@ -93,7 +95,7 @@ export const AuthGuard = ({ children, requiredRole = null }) => {
   if (!isAuthenticated) return null;
 
   // If authenticated but userRole is still resolving, show loader instead of blank screen
-  if (requiredRole && !userRole && !isAdmin) {
+  if (acceptedRoles && !userRole && !isAdmin) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#0D0D0D]">
         <div className="text-center">
@@ -104,7 +106,7 @@ export const AuthGuard = ({ children, requiredRole = null }) => {
     );
   }
 
-  if (requiredRole && userRole && userRole !== requiredRole && !isAdmin) {
+  if (acceptedRoles && userRole && !acceptedRoles.includes(userRole) && !isAdmin) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#0D0D0D]">
         <div className="text-center">

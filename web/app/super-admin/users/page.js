@@ -65,7 +65,7 @@ export default function SuperAdminUsersPage() {
   useEffect(() => {
     if (loading) return;
     if (!currentUser) {
-      router.push("/auth/phone");
+      router.push("/login");
       return;
     }
     if (!isSuperAdmin) {

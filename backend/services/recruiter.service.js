@@ -52,15 +52,25 @@ export async function listShortlist(user) {
 }
 export async function addShortlist(user, crewId) {
   await gate(user, "shortlists");
-  const id = String(crewId).replace(/\D/g, "");
-  const c = await getDb().collection("crew").doc(id).get();
-  if (!c.exists || c.data().status !== "approved" || c.data().hidden) throw Errors.notFound("Crew profile not found");
+  const id = String(crewId || "").replace(/\D/g, "");
+  if (!id) throw Errors.badRequest("Valid crewId is required");
+  const db = getDb();
+  const [c, b1, b2] = await Promise.all([
+    db.collection("crew").doc(id).get(),
+    db.collection("blocks").doc(`${user.id}_${id}`).get(),
+    db.collection("blocks").doc(`${id}_${user.id}`).get(),
+  ]);
+  if (!c.exists || c.data().status !== "approved" || c.data().hidden || b1.exists || b2.exists) throw Errors.notFound("Crew profile not found");
   const ref = orgRef(user.id).collection("shortlist").doc(id);
   if ((await ref.get()).exists) return { alreadySaved: true };
   await ref.set({ crewId: id, savedAt: now() });
   return { saved: true };
 }
-export async function removeShortlist(user, crewId) { await orgRef(user.id).collection("shortlist").doc(String(crewId).replace(/\D/g, "")).delete(); }
+export async function removeShortlist(user, crewId) {
+  const id = String(crewId || "").replace(/\D/g, "");
+  if (!id) throw Errors.badRequest("Valid crewId is required");
+  await orgRef(user.id).collection("shortlist").doc(id).delete();
+}
 
 export async function listShows(user, showId) {
   const access = await gate(user, "show_lists");

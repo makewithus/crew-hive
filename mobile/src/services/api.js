@@ -21,7 +21,11 @@ export async function getDeviceId() {
   try {
     let id = await SecureStore.getItemAsync(DEVICE_ID_KEY);
     if (!id || process.env.APP_ENV === "test") {
-      id = `dev_${Date.now()}_${Math.random().toString(36).slice(2, 10)}${Math.random().toString(36).slice(2, 10)}`;
+      const rand =
+        typeof globalThis.crypto?.randomUUID === "function"
+          ? globalThis.crypto.randomUUID().replace(/-/g, "").slice(0, 16)
+          : `${Date.now().toString(36)}_${process.hrtime?.()[1] || ""}`;
+      id = `dev_${Date.now()}_${rand}`;
       await SecureStore.setItemAsync(DEVICE_ID_KEY, id);
     }
     cachedDeviceId = id;
@@ -120,9 +124,30 @@ async function refreshSession() {
   return refreshing;
 }
 
-/* ---------- cache (GET only, per user) ---------- */
-const cacheFile = (path) => `${CACHE_DIR}${(session?.user?.id || "anon")}_${encodeURIComponent(path).slice(0, 150)}.json`;
-async function cacheWrite(path, data) { try { await FileSystem.makeDirectoryAsync(CACHE_DIR, { intermediates: true }); await FileSystem.writeAsStringAsync(cacheFile(path), JSON.stringify({ data, cachedAt: Date.now() })); } catch {} }
+/* ---------- cache (GET only, per user, sanitized) ---------- */
+const simpleHash = (s) => {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i += 1) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0).toString(36);
+};
+const cacheFile = (path) => `${CACHE_DIR}${(session?.user?.id || "anon")}_${encodeURIComponent(path).slice(0, 120)}_${simpleHash(path)}.json`;
+function sanitizeCachedData(path, data) {
+  if (!data || typeof data !== "object") return data;
+  if (path.startsWith("/requests") && Array.isArray(data.items)) {
+    return {
+      ...data,
+      items: data.items.map((r) => ({
+        ...r,
+        crewPings: Array.isArray(r.crewPings) ? r.crewPings.map(({ phone, ...rest }) => rest) : r.crewPings,
+      })),
+    };
+  }
+  return data;
+}
+async function cacheWrite(path, data) { try { await FileSystem.makeDirectoryAsync(CACHE_DIR, { intermediates: true }); await FileSystem.writeAsStringAsync(cacheFile(path), JSON.stringify({ data: sanitizeCachedData(path, data), cachedAt: Date.now() })); } catch {} }
 export async function cacheRead(path) { try { return JSON.parse(await FileSystem.readAsStringAsync(cacheFile(path))); } catch { return null; } }
 
 /* ---------- request ---------- */

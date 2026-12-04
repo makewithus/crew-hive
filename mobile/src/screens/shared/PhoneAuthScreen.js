@@ -16,7 +16,7 @@ import { authService } from "../../services/authService.js";
 import { isValidIndianPhone, normalizeIndianPhone } from "@crew-hive/shared";
 
 export function PhoneAuthScreen({ navigation, route, language, onToggleLanguage, t }) {
-  const targetRole = route?.params?.role || "crew";
+  const targetRole = route?.params?.role || route?.params?.targetRole || "crew";
   const [phone, setPhone] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -47,15 +47,17 @@ export function PhoneAuthScreen({ navigation, route, language, onToggleLanguage,
       navigation.navigate("OtpVerification", {
         phone: normalized,
         role: targetRole,
-        devOtp: res?.devOtp || (cleaned === "9876543210" ? "123456" : null),
+        devOtp: res?.devOtp || null,
       });
     } catch (err) {
       let msg = err.response?.data?.error?.message;
       if (!msg) {
         if (err.message === "Network Error" || err.code === "ECONNABORTED" || err.code === "ERR_NETWORK") {
-          msg = "Network connection error. Please ensure the CrewHive API server is running.";
+          msg = language === "ml"
+            ? "നെറ്റ്‌വർക്ക് കണക്ഷൻ പിശക്. ദയവായി ഇന്റർനെറ്റ് പരിശോധിക്കുക."
+            : "Network connection error. Please ensure the CrewHive API server is reachable.";
         } else {
-          msg = err.message || "Failed to send verification code";
+          msg = err.message || (language === "ml" ? "OTP അയയ്ക്കാൻ കഴിഞ്ഞില്ല" : "Failed to send verification code");
         }
       }
       setError(msg);

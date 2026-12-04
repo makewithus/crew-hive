@@ -28,33 +28,44 @@ function cleanPhone(raw) {
 
 export async function sendOtp(rawPhone, { ip, deviceId } = {}) {
   const { id } = cleanPhone(rawPhone);
-  // Per-IP and per-device limits (cost control). Per-phone limits below live in Firestore with the OTP doc.
+  // Per-IP and per-device limits (cost control). Per-phone limits live in durable otpLimits so verify/expiry cannot reset them.
   if (ip && hit(`otp-ip:${ip}`, env.otp.perIpMax, env.otp.windowMs).limited) throw Errors.rateLimited("Too many OTP requests from this network");
-  if (deviceId && hit(`otp-dev:${deviceId}`, env.otp.perPhoneMax, env.otp.windowMs).limited) throw Errors.rateLimited("Too many OTP requests from this device");
+  if (deviceId && hit(`otp-dev:${deviceId}`, env.otp.perDeviceMax || 5, env.otp.windowMs).limited) throw Errors.rateLimited("Too many OTP requests from this device");
 
-  const ref = getDb().collection("otpCodes").doc(id);
-  const prev = await ref.get();
+  const db = getDb();
+  const limitRef = db.collection("otpLimits").doc(id);
+  const codeRef = db.collection("otpCodes").doc(id);
   const now = Date.now();
+  const [prevLimit, prevCode] = await Promise.all([limitRef.get(), codeRef.get()]);
+  if (prevCode.exists) {
+    const c = prevCode.data();
+    if (now - (c.createdAt || 0) < COOLDOWN) {
+      throw Errors.rateLimited(`Please wait ${Math.ceil((COOLDOWN - (now - c.createdAt)) / 1000)}s before requesting another OTP.`);
+    }
+  }
   let windowStart = now, sentCount = 0;
-  if (prev.exists) {
-    const d = prev.data();
-    if (now - d.createdAt < COOLDOWN) throw Errors.rateLimited(`Please wait ${Math.ceil((COOLDOWN - (now - d.createdAt)) / 1000)}s before requesting another OTP.`);
+  if (prevLimit.exists) {
+    const d = prevLimit.data();
     if (now - (d.windowStart || 0) < env.otp.windowMs) { windowStart = d.windowStart; sentCount = d.sentCount || 0; }
   }
   if (sentCount >= env.otp.perPhoneMax) throw Errors.rateLimited("Too many OTP requests for this number. Try again later.");
 
-  const isDevTestNumber = (
-    id === env.otp.testPhoneId ||
-    env.otp.allowTestOtp
+  const isDevTestNumber = Boolean(
+    !env.isProduction &&
+    env.APP_ENV === "development" &&
+    env.otp.allowTestOtp &&
+    env.otp.testOtp &&
+    (!env.otp.testPhoneId || id === env.otp.testPhoneId)
   );
   const otp = isDevTestNumber ? env.otp.testOtp : String(crypto.randomInt(100000, 1000000));
-  await ref.set({ hash: hashOtp(id, otp), createdAt: now, expiresAt: now + OTP_TTL, attempts: 0, windowStart, sentCount: sentCount + 1 });
+  await limitRef.set({ windowStart, sentCount: sentCount + 1, lastSentAt: now });
+  await codeRef.set({ hash: hashOtp(id, otp), createdAt: now, expiresAt: now + OTP_TTL, attempts: 0 });
   let delivery = { delivered: true, channel: isDevTestNumber ? "test_bypass" : "sms" };
   if (!isDevTestNumber) {
     delivery = await deliverOtp(id, otp);
   }
-  if (!env.isTest) {
-    console.log(`[Auth] OTP generated for phone +${id} (channel: ${delivery.channel}${isDevTestNumber ? `, devOtp: ${otp}` : ""})`);
+  if (!env.isTest && !env.isProduction) {
+    console.log(`[Auth] OTP generated for ***${id.slice(-4)} (channel: ${delivery.channel})`);
   }
   return { cooldownSeconds: 30, expiresInSeconds: 600, delivered: delivery.delivered, channel: delivery.channel, ...(isDevTestNumber || env.otp.devEcho || env.isTest ? { devOtp: otp } : {}) };
 }
@@ -63,8 +74,14 @@ async function claimsFor(id) {
   const db = getDb();
   const isSuper = env.superAdminIds.has(id);
   if (isSuper) return { role: "super_admin", approved: true, exists: true };
-  const org = await db.collection("organizers").doc(id).get();
-  const user = await db.collection("users").doc(id).get();
+  const [org, user] = await Promise.all([
+    db.collection("organizers").doc(id).get(),
+    db.collection("users").doc(id).get(),
+  ]);
+  if (user.exists) {
+    const role = normalizeRole(user.data().role);
+    if (role === "admin") return { role: "admin", approved: true, exists: true };
+  }
   if (org.exists) return { role: "organizer", approved: true, exists: true };
   if (!user.exists) return { role: null, approved: false, exists: false };
   const role = normalizeRole(user.data().role);
@@ -85,32 +102,50 @@ async function exchange(customToken) {
 
 export async function verifyOtp(rawPhone, otp) {
   const { id, phone } = cleanPhone(rawPhone);
-  const ref = getDb().collection("otpCodes").doc(id);
-  const snap = await ref.get();
-  const isDevTestNumber = (
-    (id === env.otp.testPhoneId && (otp === env.otp.testOtp || otp === "123456")) ||
-    (env.otp.allowTestOtp && (otp === env.otp.testOtp || otp === "123456")) ||
-    ((process.env.LOCAL_AUTH_BYPASS === "true" || process.env.ALLOW_TEST_OTP === "true") && otp === "123456")
+  const db = getDb();
+  const ref = db.collection("otpCodes").doc(id);
+  const isDevTestNumber = Boolean(
+    !env.isProduction &&
+    env.APP_ENV === "development" &&
+    env.otp.allowTestOtp &&
+    env.otp.testOtp &&
+    otp === env.otp.testOtp &&
+    (!env.otp.testPhoneId || id === env.otp.testPhoneId)
   );
 
-  if (!snap.exists) {
-    if (!isDevTestNumber) {
-      throw Errors.unauthorized("OTP expired or not found. Please request a new one.");
+  const outcome = await db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) {
+      if (isDevTestNumber) return { ok: true };
+      return { ok: false, err: "missing" };
     }
-  } else {
     const d = snap.data();
-    if (Date.now() > d.expiresAt && !isDevTestNumber) { await ref.delete(); throw Errors.unauthorized("OTP has expired. Please request a new one."); }
-    if ((d.attempts || 0) >= MAX_ATTEMPTS && !isDevTestNumber) { await ref.delete(); throw Errors.rateLimited("Too many incorrect attempts. Request a new code."); }
-    if (!safeEq(hashOtp(id, otp), d.hash) && !isDevTestNumber) {
-      await ref.update({ attempts: (d.attempts || 0) + 1 });
-      throw Errors.unauthorized("Incorrect OTP. Please check and try again.");
+    if (Date.now() > d.expiresAt && !isDevTestNumber) {
+      tx.delete(ref);
+      return { ok: false, err: "expired" };
     }
-    await ref.delete(); // single use
+    if ((d.attempts || 0) >= MAX_ATTEMPTS && !isDevTestNumber) {
+      tx.delete(ref);
+      return { ok: false, err: "locked" };
+    }
+    if (!safeEq(hashOtp(id, String(otp || "")), d.hash) && !isDevTestNumber) {
+      tx.update(ref, { attempts: (d.attempts || 0) + 1 });
+      return { ok: false, err: "invalid" };
+    }
+    tx.delete(ref); // atomic single-use
+    return { ok: true };
+  });
+
+  if (!outcome.ok) {
+    if (outcome.err === "missing") throw Errors.unauthorized("OTP expired or not found. Please request a new one.");
+    if (outcome.err === "expired") throw Errors.unauthorized("OTP has expired. Please request a new one.");
+    if (outcome.err === "locked") throw Errors.rateLimited("Too many incorrect attempts. Request a new code.");
+    throw Errors.unauthorized("Incorrect OTP. Please check and try again.");
   }
 
   const claims = await claimsFor(id);
   if (!env.isTest) {
-    console.log(`[Auth] OTP verified for +${id} (role: ${claims.role || "none"}, approved: ${claims.approved}, isNewUser: ${!claims.exists})`);
+    console.log(`[Auth] OTP verified for ***${id.slice(-4)} (role: ${claims.role || "none"}, approved: ${claims.approved}, isNewUser: ${!claims.exists})`);
   }
   const customToken = await getAuthAdmin().createCustomToken(id, { phone, ...(claims.role ? { role: claims.role } : {}), ...(claims.approved ? { approved: true } : {}) });
   const session = await exchange(customToken);
@@ -120,7 +155,7 @@ export async function verifyOtp(rawPhone, otp) {
 export async function firebaseLogin(idToken) {
   let decoded;
   try {
-    decoded = await getAuthAdmin().verifyIdToken(idToken);
+    decoded = await getAuthAdmin().verifyIdToken(idToken, true);
   } catch {
     throw Errors.unauthorized("Invalid or expired Firebase authentication token.");
   }
@@ -129,7 +164,7 @@ export async function firebaseLogin(idToken) {
   const { id, phone } = cleanPhone(rawPhone);
   const claims = await claimsFor(id);
   if (!env.isTest) {
-    console.log(`[Auth] Firebase Phone Auth verified for +${id} (role: ${claims.role || "none"}, approved: ${claims.approved}, isNewUser: ${!claims.exists})`);
+    console.log(`[Auth] Firebase Phone Auth verified for ***${id.slice(-4)} (role: ${claims.role || "none"}, approved: ${claims.approved}, isNewUser: ${!claims.exists})`);
   }
   const customToken = await getAuthAdmin().createCustomToken(id, { phone, ...(claims.role ? { role: claims.role } : {}), ...(claims.approved ? { approved: true } : {}) });
   const session = await exchange(customToken);

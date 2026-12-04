@@ -21,7 +21,6 @@ import { useState, useEffect, use } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/hooks/useAuth";
-import { getCrewProfile } from "@/lib/firestore";
 import Header from "@/components/Header";
 import AuthGuard from "@/components/AuthGuard";
 import StatusBadge from "@/components/StatusBadge";
@@ -99,6 +98,24 @@ export default function CrewProfilePage({ params }) {
   const [holdOfferedRate, setHoldOfferedRate] = useState("");
   const [holdNotes, setHoldNotes] = useState("");
   const [submittingHold, setSubmittingHold] = useState(false);
+  const [contactLoading, setContactLoading] = useState(false);
+
+  const safeHttpUrl = (raw, handlePrefix = "") => {
+    const trimmed = String(raw || "").trim();
+    if (!trimmed) return null;
+    const candidate = /^https?:\/\//i.test(trimmed)
+      ? trimmed
+      : handlePrefix
+      ? `${handlePrefix}${trimmed.replace(/^@/, "")}`
+      : "";
+    if (!candidate) return null;
+    try {
+      const parsed = new URL(candidate);
+      return parsed.protocol === "http:" || parsed.protocol === "https:" ? parsed.toString() : null;
+    } catch {
+      return null;
+    }
+  };
 
   // Lock body scroll when any modal is open
   useEffect(() => {
@@ -127,8 +144,9 @@ export default function CrewProfilePage({ params }) {
     setError("");
 
     try {
-      const res = await getCrewProfile(crewId);
-      if (res.success && res.data) {
+      const profileRes = await apiFetch(`/api/crew/profile?phone=${encodeURIComponent(crewId)}`);
+      const res = await profileRes.json().catch(() => ({}));
+      if (profileRes.ok && res.success && res.data) {
         setCrew(res.data);
         if (res.data.city) setRequestLocation(res.data.city);
       } else {
@@ -380,13 +398,41 @@ export default function CrewProfilePage({ params }) {
     crew.ratePerDay != null &&
     Number(crew.ratePerDay) > 0;
 
-  const phoneDigits = String(crew.phone || crewId).replace(/\D/g, "");
-  const whatsappUrl = `https://wa.me/${phoneDigits}?text=${encodeURIComponent(
-    `Hello ${crew.name || "there"}, I found your profile on CrewHive and would like to check your availability for an upcoming gig.`
-  )}`;
-  const telUrl = `tel:+${phoneDigits}`;
+  const handleContact = async (channel) => {
+    if (!crewId || contactLoading) return;
+    setContactLoading(true);
+    try {
+      const res = await apiFetch(`/api/crew/contact?id=${encodeURIComponent(crewId)}`);
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.success || !json.data) {
+        toast.error(json.error || (isMalayalam ? "കോൺടാക്റ്റ് ലഭ്യമാക്കാൻ കഴിഞ്ഞില്ല." : "Unable to reveal contact info."));
+        return;
+      }
+      const digitsOnly = String(json.data.phone || "").replace(/\D/g, "");
+      if (!digitsOnly) {
+        toast.error(isMalayalam ? "ഫോൺ നമ്പർ ലഭ്യമല്ല." : "Phone number unavailable.");
+        return;
+      }
+      if (channel === "whatsapp") {
+        const msg = encodeURIComponent(
+          `Hello ${crew?.name || "there"}, I found your profile on CrewHive and would like to check your availability for an upcoming gig.`
+        );
+        window.open(`https://wa.me/${digitsOnly}?text=${msg}`, "_blank", "noopener,noreferrer");
+      } else {
+        window.location.href = `tel:+${digitsOnly}`;
+      }
+    } catch {
+      toast.error(isMalayalam ? "നെറ്റ്‌വർക്ക് പിശക്." : "Network error fetching contact info.");
+    } finally {
+      setContactLoading(false);
+    }
+  };
 
   const portfolio = crew.portfolioLinks || {};
+  const instagramHref = safeHttpUrl(portfolio.instagram, "https://instagram.com/");
+  const youtubeHref = safeHttpUrl(portfolio.youtube, "https://youtube.com/");
+  const driveHref = safeHttpUrl(portfolio.drive || portfolio.googleDrive);
+  const fallbackPortfolioHref = safeHttpUrl(crew.portfolioLink);
   const pastCredits = Array.isArray(crew.pastCredits) ? crew.pastCredits : [];
   const equipment = Array.isArray(crew.equipmentOwned)
     ? crew.equipmentOwned
@@ -554,25 +600,27 @@ export default function CrewProfilePage({ params }) {
                   </div>
                 ) : (
                   <div className="flex flex-wrap items-center gap-3">
-                    {/* WhatsApp Deep Link */}
-                    <a
-                      href={whatsappUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs transition-colors shadow-sm"
+                    {/* Audited WhatsApp Action */}
+                    <button
+                      type="button"
+                      disabled={contactLoading}
+                      onClick={() => handleContact("whatsapp")}
+                      className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs transition-colors shadow-sm cursor-pointer disabled:opacity-60"
                     >
                       <MessageSquare className="w-4 h-4" />
                       WhatsApp
-                    </a>
+                    </button>
 
-                    {/* Phone Call Action */}
-                    <a
-                      href={telUrl}
-                      className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-border hover:bg-muted text-foreground font-semibold text-xs transition-colors"
+                    {/* Audited Phone Call Action */}
+                    <button
+                      type="button"
+                      disabled={contactLoading}
+                      onClick={() => handleContact("call")}
+                      className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-border hover:bg-muted text-foreground font-semibold text-xs transition-colors cursor-pointer disabled:opacity-60"
                     >
                       <Phone className="w-4 h-4 text-primary" />
                       Call
-                    </a>
+                    </button>
 
                     {/* Send Availability Request */}
                     <Button
@@ -695,9 +743,9 @@ export default function CrewProfilePage({ params }) {
                 </h3>
 
                 <div className="space-y-2.5">
-                  {portfolio.instagram && (
+                  {instagramHref && (
                     <a
-                      href={portfolio.instagram.startsWith("http") ? portfolio.instagram : `https://instagram.com/${portfolio.instagram}`}
+                      href={instagramHref}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="flex items-center justify-between p-3 rounded-xl bg-muted hover:bg-muted/80 text-xs font-semibold transition-colors"
@@ -710,9 +758,9 @@ export default function CrewProfilePage({ params }) {
                     </a>
                   )}
 
-                  {portfolio.youtube && (
+                  {youtubeHref && (
                     <a
-                      href={portfolio.youtube.startsWith("http") ? portfolio.youtube : `https://youtube.com/${portfolio.youtube}`}
+                      href={youtubeHref}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="flex items-center justify-between p-3 rounded-xl bg-muted hover:bg-muted/80 text-xs font-semibold transition-colors"
@@ -725,9 +773,9 @@ export default function CrewProfilePage({ params }) {
                     </a>
                   )}
 
-                  {portfolio.googleDrive && (
+                  {driveHref && (
                     <a
-                      href={portfolio.googleDrive}
+                      href={driveHref}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="flex items-center justify-between p-3 rounded-xl bg-muted hover:bg-muted/80 text-xs font-semibold transition-colors"
@@ -740,9 +788,9 @@ export default function CrewProfilePage({ params }) {
                     </a>
                   )}
 
-                  {crew.portfolioLink && !portfolio.instagram && !portfolio.youtube && !portfolio.googleDrive && (
+                  {fallbackPortfolioHref && !instagramHref && !youtubeHref && !driveHref && (
                     <a
-                      href={crew.portfolioLink}
+                      href={fallbackPortfolioHref}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="flex items-center justify-between p-3 rounded-xl bg-muted hover:bg-muted/80 text-xs font-semibold transition-colors"
@@ -755,7 +803,7 @@ export default function CrewProfilePage({ params }) {
                     </a>
                   )}
 
-                  {!portfolio.instagram && !portfolio.youtube && !portfolio.googleDrive && !crew.portfolioLink && (
+                  {!instagramHref && !youtubeHref && !driveHref && !fallbackPortfolioHref && (
                     <p className="text-xs text-muted-foreground italic">
                       No public links provided yet.
                     </p>
@@ -1095,7 +1143,7 @@ export default function CrewProfilePage({ params }) {
                     </label>
                     <DatePicker
                       value={holdDate}
-                      onChange={(e) => setHoldDate(e.target.value)}
+                      onChange={(d) => setHoldDate(typeof d === "string" ? d : d?.target?.value || "")}
                       min={new Date().toISOString().split("T")[0]}
                       className="text-xs"
                     />
@@ -1106,7 +1154,7 @@ export default function CrewProfilePage({ params }) {
                     </label>
                     <DatePicker
                       value={holdEndDate}
-                      onChange={(e) => setHoldEndDate(e.target.value)}
+                      onChange={(d) => setHoldEndDate(typeof d === "string" ? d : d?.target?.value || "")}
                       min={holdDate || new Date().toISOString().split("T")[0]}
                       className="text-xs"
                     />

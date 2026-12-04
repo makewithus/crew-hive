@@ -87,6 +87,12 @@ export default function OrganizerSetupPage() {
         name: companyOrName.trim(),
         companyName: companyOrName.trim(),
         city,
+        consent: {
+          version: CURRENT_CONSENT_VERSION,
+          termsAccepted: true,
+          privacyAccepted: true,
+          acceptableBehaviorAccepted: true,
+        },
         consentAccepted: true,
         consentVersion: CURRENT_CONSENT_VERSION,
         consentTimestamp: new Date().toISOString(),

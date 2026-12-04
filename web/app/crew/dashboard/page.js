@@ -33,36 +33,33 @@ export default function CrewDashboardPage() {
   const { t, locale } = useLanguage();
   const isMl = locale === "ml";
 
-  // Pre-load from sessionStorage for INSTANT frame-0 display after onboarding
-  const [crew, setCrew] = useState(() => {
-    if (typeof window !== "undefined") {
-      try {
-        const cached = sessionStorage.getItem("crewhive_cached_crew_profile");
-        if (cached) return JSON.parse(cached);
-      } catch (_) {}
-    }
-    return null;
-  });
-
+  const [crew, setCrew] = useState(null);
   const [requests, setRequests] = useState([]);
   const [activeTab, setActiveTab] = useState("pending");
-  const [loading, setLoading] = useState(() => {
-    if (typeof window !== "undefined") {
-      try {
-        if (sessionStorage.getItem("crewhive_cached_crew_profile")) return false;
-      } catch (_) {}
-    }
-    return true;
-  });
+  const [loading, setLoading] = useState(true);
+  const [sessionPhone, setSessionPhone] = useState(null);
   const [error, setError] = useState("");
   const [respondingId, setRespondingId] = useState(null);
   const [dismissMissedAlert, setDismissMissedAlert] = useState(false);
+
+  // Hydrate cached profile and phone after mount to avoid SSR hydration mismatches
+  useEffect(() => {
+    try {
+      const cached = sessionStorage.getItem("crewhive_cached_crew_profile");
+      if (cached) {
+        setCrew(JSON.parse(cached));
+        setLoading(false);
+      }
+      const sp = sessionStorage.getItem("crewhive_user_phone");
+      if (sp) setSessionPhone(sp);
+    } catch (_) {}
+  }, []);
 
   const phone =
     userPhone ||
     currentUser?.phoneNumber ||
     (currentUser?.uid && /^\d+$/.test(currentUser.uid) ? `+${currentUser.uid}` : null) ||
-    (typeof window !== "undefined" ? sessionStorage.getItem("crewhive_user_phone") : null);
+    sessionPhone;
 
   const crewRef = useRef(crew);
   crewRef.current = crew;

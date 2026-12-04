@@ -218,7 +218,7 @@ const styles = StyleSheet.create({
   },
   cityText: {
     fontSize: 13,
-    fontWeight: Typography.weight.semibold,
+    fontWeight: Typography.weight.semiBold,
     color: Colors.text.secondary,
     textAlign: "center",
   },

@@ -66,8 +66,8 @@ export default function TermsPage() {
           <CheckCircle2 className="w-5 h-5 text-primary shrink-0 mt-0.5" />
           <p className="leading-relaxed">
             {isMalayalam
-              ? "ക്രൂഹൈവ് എന്നത് ഓഡിയോ-വിഷ്വൽ സാങ്കേതിക വിദഗ്ദ്ധരെയും റിക്രൂട്ടർമാരെയും തമ്മിൽ ബന്ധിപ്പിക്കുന്ന ഒരു പ്ലാറ്റ്‌ഫോമാണ്. ഞങ്ങൾ വേതന കമ്മീഷനുകളോ ഇൻഷുറൻസ് പരിരക്ഷയോ നൽകുന്നില്ല, നേരിട്ടുള്ള തൊഴിൽ ദാതാവല്ല."
-              : "CrewHive operates as an audio-visual talent directory and coordination tool. We do not participate in billing commissions, nor do we act as an insurance underwriter or legal employer for productions in Kerala."}
+              ? "ക്രൂഹൈവ് എന്നത് ഓഡിയോ-വിഷ്വൽ സാങ്കേതിക വിദഗ്ദ്ധരെയും റിക്രൂട്ടർമാരെയും തമ്മിൽ ബന്ധിപ്പിക്കുന്ന ഒരു പ്ലാറ്റ്‌ഫോമാണ്. ഞങ്ങൾ വേതന കമ്മീഷനുകളിൽ പങ്കാളിയാകുകയോ കേരളത്തിലെ പ്രൊഡക്ഷനുകളുടെ നേരിട്ടുള്ള തൊഴിൽ ദാതാവായി പ്രവർത്തിക്കുകയോ ചെയ്യുന്നില്ല."
+              : "CrewHive operates as an audio-visual talent directory and coordination tool. We do not participate in billing commissions, nor do we act as a legal employer or contracting agency for productions in Kerala."}
           </p>
         </div>
       </main>

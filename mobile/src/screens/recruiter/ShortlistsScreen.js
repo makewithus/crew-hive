@@ -88,12 +88,14 @@ export function ShortlistsScreen({ navigation, language = "en", onToggleLanguage
   };
 
   const handleRequestAccess = () => {
+    const rawWa = process.env.EXPO_PUBLIC_WHATSAPP_NUMBER || "+918139002826";
+    const waDigits = rawWa.replace(/\D/g, "") || "918139002826";
     const text = encodeURIComponent(
       "Hi CrewHive Support, I am an event organizer on CrewHive and would like to request access to Pro Shortlists and Show Rosters."
     );
-    Linking.openURL(`https://wa.me/919000000001?text=${text}`).catch(() => {
+    Linking.openURL(`https://wa.me/${waDigits}?text=${text}`).catch(() => {
       toast.info(
-        isMl ? "വാട്സ്ആപ്പ് സപ്പോർട്ടുമായി ബന്ധപ്പെടുക: +91 90000 00001" : "Contact support at +91 90000 00001",
+        isMl ? `വാട്സ്ആപ്പ് സപ്പോർട്ടുമായി ബന്ധപ്പെടുക: ${rawWa}` : `Contact support at ${rawWa}`,
         isMl ? "സഹായ ഡെസ്ക്" : "CrewHive Support"
       );
     });
@@ -177,8 +179,12 @@ export function ShortlistsScreen({ navigation, language = "en", onToggleLanguage
         />
         <TouchableOpacity
           onPress={async () => {
-            await recruiterService.removeFromShortlist(item.id);
-            loadData();
+            try {
+              await recruiterService.removeFromShortlist(item.id);
+              loadData();
+            } catch (err) {
+              toast.error(err.apiMessage || err.message || (isMl ? "നീക്കം ചെയ്യാൻ കഴിഞ്ഞില്ല" : "Failed to remove"), isMl ? "പിശക്" : "Error");
+            }
           }}
           style={styles.deleteBtn}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
@@ -310,7 +316,7 @@ export function ShortlistsScreen({ navigation, language = "en", onToggleLanguage
 
             <FlatList
               data={shows}
-              keyExtractor={(item) => item.id || String(Math.random())}
+              keyExtractor={(item, index) => String(item.id || `show-${index}`)}
               renderItem={renderShowItem}
               contentContainerStyle={styles.listContent}
               refreshControl={
@@ -335,7 +341,7 @@ export function ShortlistsScreen({ navigation, language = "en", onToggleLanguage
         ) : (
           <FlatList
             data={shortlists}
-            keyExtractor={(item) => item.id || String(Math.random())}
+            keyExtractor={(item, index) => String(item.id || `shortlist-${index}`)}
             renderItem={renderSavedItem}
             contentContainerStyle={styles.listContent}
             refreshControl={

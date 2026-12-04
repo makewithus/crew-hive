@@ -17,6 +17,7 @@ import {
 } from "react-native";
 import Svg, { Path, Circle, Line } from "react-native-svg";
 import { Colors, Radius, Typography, Dimensions } from "../../constants/theme.js";
+import { toast } from "./Toast.js";
 
 // Global dialog listener
 let dialogListener = null;
@@ -207,6 +208,8 @@ export function ThemedDialogContainer() {
       try {
         setLoading(true);
         await dialogState.onConfirm();
+      } catch (err) {
+        toast.error(err?.apiMessage || err?.message || "Action failed. Please try again.");
       } finally {
         setLoading(false);
         setDialogState(null);

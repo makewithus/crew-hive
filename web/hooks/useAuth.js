@@ -14,21 +14,21 @@ const phoneToDocId = (phone) => String(phone || "").replace(/\D/g, "");
 
 export const AuthProvider = ({ children }) => {
   const [currentUser, setCurrentUser] = useState(null);
-  const [userRole, setUserRole] = useState(() => {
-    if (typeof window !== "undefined") {
-      try { return sessionStorage.getItem("crewhive_user_role") || null; } catch (_) {}
-    }
-    return null;
-  });
+  const [userRole, setUserRole] = useState(null);
   const [userApproved, setUserApproved] = useState(null); // null = loading
-  const [userPhone, setUserPhone] = useState(() => {
-    if (typeof window !== "undefined") {
-      try { return sessionStorage.getItem("crewhive_user_phone") || null; } catch (_) {}
-    }
-    return null;
-  });
+  const [userPhone, setUserPhone] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+
+  // Hydrate cached display state after mount so SSR and client initial renders always match
+  useEffect(() => {
+    try {
+      const savedRole = sessionStorage.getItem("crewhive_user_role");
+      const savedPhone = sessionStorage.getItem("crewhive_user_phone");
+      if (savedRole) setUserRole((prev) => prev || savedRole);
+      if (savedPhone) setUserPhone((prev) => prev || savedPhone);
+    } catch (_) {}
+  }, []);
 
   const fetchRoleFromServer = async (phone) => {
     try {
@@ -45,6 +45,7 @@ export const AuthProvider = ({ children }) => {
         if (typeof window !== "undefined") {
           try {
             if (role) sessionStorage.setItem("crewhive_user_role", role);
+            else sessionStorage.removeItem("crewhive_user_role");
             if (phone) sessionStorage.setItem("crewhive_user_phone", phone);
           } catch (_) {}
         }
@@ -184,7 +185,7 @@ export const AuthProvider = ({ children }) => {
     updateUserRole,
     isAuthenticated: !!currentUser,
     isSuperAdmin: userRole === "super_admin",
-    isAdmin: userRole === "super_admin",
+    isAdmin: userRole === "admin" || userRole === "super_admin",
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

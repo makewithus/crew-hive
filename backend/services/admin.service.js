@@ -1,10 +1,11 @@
 import { PARENT_ROLES, LAUNCH_CITIES, KERALA_DISTRICTS } from "@crew-hive/shared";
-import { getDb } from "../config/firebase.js";
+import { getDb, getAuthAdmin } from "../config/firebase.js";
 import { Errors } from "../middleware/error.middleware.js";
 import { audit } from "../lib/audit.js";
 import { isCurrentlyAvailable } from "../lib/crew-dto.js";
 import { notify } from "./notification.service.js";
 import { whatsAppAdapter } from "../integrations/whatsapp/adapter.js";
+import env from "../config/env.js";
 
 const now = () => new Date().toISOString();
 const digits = (v) => String(v || "").replace(/\D/g, "");
@@ -21,6 +22,7 @@ export async function listProfiles(filter = "all") {
 
 export async function profileAction(admin, rawId, action, updates = {}) {
   const id = digits(rawId), db = getDb(), ts = now();
+  if (!id) throw Errors.badRequest("Valid crew profile ID is required");
   const crew = db.collection("crew").doc(id), user = db.collection("users").doc(id);
   const s = await crew.get();
   if (!s.exists) throw Errors.notFound("Crew profile not found");
@@ -49,7 +51,9 @@ export async function listUsers() {
 export async function setUserRole(admin, rawId, role) {
   if (!["crew", "organizer", "admin"].includes(role)) throw Errors.badRequest("role must be crew, organizer or admin");
   const id = digits(rawId);
+  if (!id) throw Errors.badRequest("Valid user ID is required");
   await getDb().collection("users").doc(id).set({ role, updatedAt: now() }, { merge: true });
+  await getAuthAdmin().revokeRefreshTokens(id).catch(() => {});
   await audit("role_changed", admin.id, id, { role });
   return { id, role };
 }
@@ -117,14 +121,62 @@ export async function verifyJoinCode(user, code) {
   return { associationName: a.data().name };
 }
 
+const sanitizeCsvCell = (v) => {
+  const s = String(v ?? "").trim();
+  return /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+};
+
 export function parseCsv(text) {
   const lines = String(text).split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
   if (lines.length < 2) throw Errors.badRequest("CSV must contain a header row and at least one data row.");
+  if (lines.length > 2001) throw Errors.badRequest("Maximum 2000 rows per import");
   const h = lines[0].split(",").map((x) => x.trim().toLowerCase().replace(/['"]/g, ""));
   const ni = h.findIndex((x) => x.includes("name")), pi = h.findIndex((x) => /phone|mobile|whatsapp/.test(x));
   if (ni < 0 || pi < 0) throw Errors.badRequest(`CSV needs Name and Phone columns (found: ${h.join(", ")})`);
   const ri = h.findIndex((x) => /role|category|skill/.test(x)), ci = h.findIndex((x) => /city|district|location/.test(x));
-  return lines.slice(1).map((l, i) => { const c = l.split(/,(?=(?:(?:[^"]*"){2})*[^"]*$)/).map((x) => x.trim().replace(/^["']|["']$/g, "")); return { rowNumber: i + 2, name: c[ni] || "", phone: c[pi] || "", role: ri >= 0 ? c[ri] || "Technician" : "Technician", city: ci >= 0 ? c[ci] || "Kerala" : "Kerala" }; });
+  return lines.slice(1).map((l, i) => {
+    const c = l.split(/,(?=(?:(?:[^"]*"){2})*[^"]*$)/).map((x) => x.trim().replace(/^["']|["']$/g, ""));
+    return {
+      rowNumber: i + 2,
+      name: sanitizeCsvCell(c[ni] || "").slice(0, 100),
+      phone: String(c[pi] || "").trim().slice(0, 30),
+      role: ri >= 0 ? sanitizeCsvCell(c[ri] || "Technician").slice(0, 80) : "Technician",
+      city: ci >= 0 ? sanitizeCsvCell(c[ci] || "Kerala").slice(0, 80) : "Kerala",
+    };
+  });
+}
+
+export async function submitAssociationInquiry(p = {}) {
+  const associationName = sanitizeCsvCell(p.associationName || "").slice(0, 150);
+  const contactPerson = sanitizeCsvCell(p.contactPerson || "").slice(0, 120);
+  const phone = String(p.phone || "").trim().slice(0, 25);
+  const email = String(p.email || "").trim().slice(0, 150);
+  const city = sanitizeCsvCell(p.city || "").slice(0, 80);
+  const message = String(p.message || "").trim().slice(0, 1000);
+  if (associationName.length < 2 || contactPerson.length < 2 || !phone || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !city) {
+    throw Errors.badRequest("Valid associationName, contactPerson, phone, email, and city are required");
+  }
+  const db = getDb();
+  const ts = now();
+  const ref = await db.collection("association_inquiries").add({
+    associationName,
+    contactPerson,
+    phone,
+    email,
+    city,
+    message,
+    status: "new",
+    createdAt: ts,
+  });
+  for (const adminId of env.superAdminIds) {
+    await notify(adminId, {
+      type: "association_inquiry",
+      title: "New Association Partnership Inquiry",
+      body: `${associationName} (${city}) - Contact: ${contactPerson}`,
+      data: { inquiryId: ref.id },
+    }).catch(() => {});
+  }
+  return { id: ref.id, submittedAt: ts };
 }
 
 export async function importMembers(admin, { associationId, csvText, rows, action = "preview", sendInvites = false }) {
@@ -137,15 +189,18 @@ export async function importMembers(admin, { associationId, csvText, rows, actio
   const [users, members] = await Promise.all([all("users"), db.collection("association_members").where("associationId", "==", associationId).get()]);
   const userIds = new Set(users.map((u) => u.id)), memberIds = new Set(members.docs.map((d) => d.id)), seen = new Set();
   const preview = raw.map((r, i) => {
+    const safeName = sanitizeCsvCell(r.name || "").slice(0, 100);
+    const safeRole = sanitizeCsvCell(r.role || "Technician").slice(0, 80);
+    const safeCity = sanitizeCsvCell(r.city || "Kerala").slice(0, 80);
     const d = digits(r.phone); const id = d.length === 10 ? `91${d}` : d;
     let status = "valid", reason = null;
-    if (!String(r.name || "").trim()) { status = "invalid"; reason = "Missing name"; }
+    if (!safeName) { status = "invalid"; reason = "Missing name"; }
     else if (!/^91[6-9]\d{9}$/.test(id)) { status = "invalid"; reason = "Invalid phone number"; }
     else if (seen.has(id)) { status = "duplicate_csv"; reason = "Duplicate phone number in this CSV"; }
     else if (memberIds.has(id)) { status = "already_member"; reason = "Already an association member"; }
     else if (userIds.has(id)) { status = "existing_user"; reason = "Existing CrewHive user (badge pending their confirmation)"; seen.add(id); }
     else seen.add(id);
-    return { rowNumber: r.rowNumber || i + 2, name: r.name, phone: r.phone, id, role: r.role, city: r.city, status, reason };
+    return { rowNumber: r.rowNumber || i + 2, name: safeName, phone: r.phone, id, role: safeRole, city: safeCity, status, reason };
   });
   const summary = Object.fromEntries(["valid", "existing_user", "invalid", "duplicate_csv", "already_member"].map((k) => [k, preview.filter((p) => p.status === k).length]));
   if (action !== "commit") return { action: "preview", summary, rows: preview };

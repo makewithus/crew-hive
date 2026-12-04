@@ -10,17 +10,24 @@ import { Colors, Radius, Typography, Dimensions } from "../../constants/theme.js
 import Header from "../../components/common/Header.js";
 import Card from "../../components/common/Card.js";
 import Button from "../../components/common/Button.js";
+import { toast } from "../../components/common/Toast.js";
 import { WhatsAppIcon } from "../../components/common/AvIcons.js";
 
 export function HelpSupportScreen({ navigation, language, onToggleLanguage, t }) {
   const isMl = language === "ml";
 
   const handleOpenWhatsApp = () => {
-    Linking.openURL("https://wa.me/918139002826?text=Hi%20CrewHive%20Team%2C%20I%20need%20assistance%20with%20my%20account.");
+    const rawWa = process.env.EXPO_PUBLIC_WHATSAPP_NUMBER || "+918139002826";
+    const waDigits = rawWa.replace(/\D/g, "") || "918139002826";
+    Linking.openURL(`https://wa.me/${waDigits}?text=Hi%20CrewHive%20Team%2C%20I%20need%20assistance%20with%20my%20account.`).catch(() => {
+      toast.info(isMl ? `വാട്സ്ആപ്പ് സപ്പോർട്ട്: ${rawWa}` : `Contact WhatsApp: ${rawWa}`, isMl ? "സഹായം" : "Support");
+    });
   };
 
   const handleOpenEmail = () => {
-    Linking.openURL("mailto:support@crewhive.in?subject=CrewHive%20Support%20Inquiry");
+    Linking.openURL("mailto:support@crewhive.in?subject=CrewHive%20Support%20Inquiry").catch(() => {
+      toast.info("support@crewhive.in", isMl ? "ഇമെയിൽ" : "Email Support");
+    });
   };
 
   return (
@@ -89,11 +96,11 @@ export function HelpSupportScreen({ navigation, language, onToggleLanguage, t })
         </Card>
 
         <Card style={styles.faqCard}>
-          <Text style={styles.faqQ}>{isMl ? "18 മണിക്കൂർ ലഭ്യത എങ്ങനെ പ്രവർത്തിക്കുന്നു?" : "How does 18-hour availability work?"}</Text>
+          <Text style={styles.faqQ}>{isMl ? "7 ദിവസത്തെ ലഭ്യത എങ്ങനെ പ്രവർത്തിക്കുന്നു?" : "How does 7-day availability work?"}</Text>
           <Text style={styles.faqA}>
             {isMl
-              ? "നിങ്ങൾ 'Available Now' ഓൺ ചെയ്യുമ്പോൾ, അടുത്ത 18 മണിക്കൂർ നേരത്തേക്ക് നിങ്ങളുടെ പ്രൊഫൈൽ സെർച്ചുകളിൽ മുൻനിരയിൽ കാണിക്കും. സ്വകാര്യതയ്ക്കായി ലൊക്കേഷൻ ഏകദേശം 1.1 കി.മീ മാത്രമാണ് കാണിക്കുക. സമയം കഴിയുമ്പോൾ ഇത് തനിയെ ഓഫാകും."
-              : "When you activate 'Available Now', your profile is indexed in active searches for up to 18 hours. Location is rounded to ~1.1km for privacy and automatically expires."}
+              ? "നിങ്ങൾ 'Available Now' ഓൺ ചെയ്യുമ്പോൾ, അടുത്ത 7 ദിവസത്തേക്ക് നിങ്ങളുടെ പ്രൊഫൈൽ സെർച്ചുകളിൽ മുൻനിരയിൽ കാണിക്കും. സ്വകാര്യതയ്ക്കായി ഏകദേശ നഗര/ജില്ലാ ലൊക്കേഷൻ (~1.1 കി.മീ) മാത്രമാണ് കാണിക്കുക. കാലാവധി കഴിയുമ്പോൾ തനിയെ ഓഫാകും."
+              : "When you activate 'Available Now', your profile is indexed in active searches for 7 days unless reconfirmed or switched off. Location is rounded to ~1.1km for privacy and auto-expires automatically."}
           </Text>
         </Card>
 

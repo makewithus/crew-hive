@@ -22,6 +22,7 @@ export default function DatePicker({
   placeholder = "Select date",
   className = "",
   id,
+  min = "",
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef(null);
@@ -93,11 +94,13 @@ export default function DatePicker({
     const days = [];
 
     // Previous month padding days
+    const prevM = month === 0 ? 11 : month - 1;
+    const prevY = month === 0 ? year - 1 : year;
     for (let i = firstDayIndex - 1; i >= 0; i--) {
       days.push({
         day: daysInPrevMonth - i,
-        month: month - 1,
-        year: month === 0 ? year - 1 : year,
+        month: prevM,
+        year: prevY,
         isCurrentMonth: false,
       });
     }
@@ -114,11 +117,13 @@ export default function DatePicker({
 
     // Next month padding days to complete grid (up to 42 cells)
     const remaining = 42 - days.length;
+    const nextM = month === 11 ? 0 : month + 1;
+    const nextY = month === 11 ? year + 1 : year;
     for (let i = 1; i <= remaining; i++) {
       days.push({
         day: i,
-        month: month + 1,
-        year: month === 11 ? year + 1 : year,
+        month: nextM,
+        year: nextY,
         isCurrentMonth: false,
       });
     }
@@ -130,6 +135,7 @@ export default function DatePicker({
     const mm = String(cell.month + 1).padStart(2, "0");
     const dd = String(cell.day).padStart(2, "0");
     const dateStr = `${cell.year}-${mm}-${dd}`;
+    if (min && dateStr < min) return;
     if (onChange) {
       onChange(dateStr);
     }
@@ -143,6 +149,7 @@ export default function DatePicker({
     const mm = String(today.getMonth() + 1).padStart(2, "0");
     const dd = String(today.getDate()).padStart(2, "0");
     const dateStr = `${yyyy}-${mm}-${dd}`;
+    if (min && dateStr < min) return;
     if (onChange) {
       onChange(dateStr);
     }
@@ -176,32 +183,38 @@ export default function DatePicker({
   return (
     <div ref={containerRef} className="relative w-full">
       {/* Trigger Button */}
-      <button
-        type="button"
-        id={id}
-        onClick={() => setIsOpen((prev) => !prev)}
-        className={`w-full bg-[#1A1A1A] border border-[#2A2A2A] text-foreground rounded-xl px-3.5 py-2.5 text-sm flex items-center justify-between cursor-pointer hover:border-primary/50 focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-colors ${
-          isOpen ? "border-primary ring-1 ring-primary" : ""
-        } ${className}`}
-      >
-        <div className="flex items-center gap-2 truncate">
-          <CalendarIcon className="w-4 h-4 text-primary shrink-0" />
-          {displayText ? (
-            <span className="font-semibold text-foreground text-sm">{displayText}</span>
-          ) : (
-            <span className="text-sm text-muted-foreground/60">{placeholder}</span>
-          )}
-        </div>
+      <div className="relative flex items-center">
+        <button
+          type="button"
+          id={id}
+          onClick={() => setIsOpen((prev) => !prev)}
+          className={`w-full bg-[#1A1A1A] border border-[#2A2A2A] text-foreground rounded-xl pl-3.5 ${
+            value ? "pr-9" : "pr-3.5"
+          } py-2.5 text-sm flex items-center justify-between cursor-pointer hover:border-primary/50 focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-colors ${
+            isOpen ? "border-primary ring-1 ring-primary" : ""
+          } ${className}`}
+        >
+          <div className="flex items-center gap-2 truncate">
+            <CalendarIcon className="w-4 h-4 text-primary shrink-0" />
+            {displayText ? (
+              <span className="font-semibold text-foreground text-sm">{displayText}</span>
+            ) : (
+              <span className="text-sm text-muted-foreground/60">{placeholder}</span>
+            )}
+          </div>
+        </button>
         {value && (
-          <span
+          <button
+            type="button"
             onClick={handleClear}
-            className="p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-[#2A2A2A] transition-colors"
+            className="absolute right-2 p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-[#2A2A2A] transition-colors cursor-pointer"
             title="Clear date"
+            aria-label="Clear date"
           >
             <X className="w-3.5 h-3.5" />
-          </span>
+          </button>
         )}
-      </button>
+      </div>
 
       {/* Popover Calendar */}
       {isOpen && (
@@ -248,20 +261,24 @@ export default function DatePicker({
               const cellStr = `${cell.year}-${mm}-${dd}`;
               const isSelected = value === cellStr;
               const isToday = todayStr === cellStr;
+              const isDisabled = Boolean(min && cellStr < min);
 
               return (
                 <button
                   key={`${cellStr}-${idx}`}
                   type="button"
+                  disabled={isDisabled}
                   onClick={() => handleSelectDay(cell)}
-                  className={`w-8 h-8 mx-auto rounded-lg text-xs font-medium flex items-center justify-center transition-all cursor-pointer ${
-                    isSelected
-                      ? "bg-primary text-black font-bold shadow-md shadow-primary/20"
+                  className={`w-8 h-8 mx-auto rounded-lg text-xs font-medium flex items-center justify-center transition-all ${
+                    isDisabled
+                      ? "text-muted-foreground/20 cursor-not-allowed"
+                      : isSelected
+                      ? "bg-primary text-black font-bold shadow-md shadow-primary/20 cursor-pointer"
                       : isToday
-                      ? "border border-primary/50 text-primary font-bold hover:bg-[#222222]"
+                      ? "border border-primary/50 text-primary font-bold hover:bg-[#222222] cursor-pointer"
                       : cell.isCurrentMonth
-                      ? "text-foreground hover:bg-[#242424]"
-                      : "text-muted-foreground/30 hover:bg-[#1E1E1E]"
+                      ? "text-foreground hover:bg-[#242424] cursor-pointer"
+                      : "text-muted-foreground/30 hover:bg-[#1E1E1E] cursor-pointer"
                   }`}
                 >
                   {cell.day}
