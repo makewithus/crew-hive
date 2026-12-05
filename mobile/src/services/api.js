@@ -54,7 +54,7 @@ export function getBaseUrl() {
     const host = (Constants.expoConfig?.hostUri || "").split(":")[0];
     if (host) return `http://${host}:4000/api/v1`;
   }
-  return "https://crew-hive.onrender.com/api/v1";
+  return "https://crew-hive-fq21.onrender.com/api/v1";
 }
 
 const http = axios.create({ timeout: 65000, headers: { "Content-Type": "application/json", "X-Client": "app" } });
