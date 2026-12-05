@@ -13,7 +13,7 @@ async function runTests() {
 
   const results = [];
   const testPhone = "+919876543210"; // Test recruiter number from seed
-  const adminPhone = "+918265940243";
+  const adminPhone = process.env.SUPER_ADMIN_PHONE || "+919000000001";
 
   async function test(name, fn) {
     try {
