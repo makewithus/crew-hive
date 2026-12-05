@@ -435,9 +435,12 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
+    gap: 8,
     marginBottom: 4,
   },
   reqTitle: {
+    flex: 1,
+    flexShrink: 1,
     fontSize: Typography.size.sm,
     fontWeight: Typography.weight.bold,
     color: Colors.text.primary,

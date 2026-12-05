@@ -73,6 +73,17 @@ export function CrewSearchScreen({ navigation, route, language, onToggleLanguage
     search();
   };
 
+  const resetFilters = () => {
+    setSelectedRole(null);
+    setSelectedCity(null);
+    setAvailableOnly(false);
+    setSelectedLanguages([]);
+    setSelectedExperience(null);
+    setMinRate("");
+    setMaxRate("");
+    setSpecialisation("");
+  };
+
   const renderCrewCard = ({ item }) => {
     const isAvail = Boolean(item.availableNow);
     const dayRateText =
@@ -273,16 +284,7 @@ export function CrewSearchScreen({ navigation, route, language, onToggleLanguage
 
           {(activeFilterCount > 0 || selectedRole || selectedCity || availableOnly) && (
             <TouchableOpacity
-              onPress={() => {
-                setSelectedRole(null);
-                setSelectedCity(null);
-                setAvailableOnly(false);
-                setSelectedLanguages([]);
-                setSelectedExperience(null);
-                setMinRate("");
-                setMaxRate("");
-                setSpecialisation("");
-              }}
+              onPress={resetFilters}
               style={styles.clearFiltersBtn}
             >
               <Text style={styles.clearFiltersText}>{isMl ? "ക്ലിയർ" : "Reset"}</Text>
@@ -309,11 +311,7 @@ export function CrewSearchScreen({ navigation, route, language, onToggleLanguage
               title={isMl ? "ടെക്നീഷ്യന്മാരെ കണ്ടെത്തിയില്ല" : "No Technicians Found"}
               description={isMl ? "മറ്റ് വിഭാഗങ്ങളോ ജില്ലകളോ തിരഞ്ഞെടുത്ത് വീണ്ടും നോക്കൂ." : "Try selecting 'All Crafts', removing the Available Now filter, or expanding the city filter."}
               actionLabel={isMl ? "ഫിൽട്ടറുകൾ മാറ്റുക" : "Reset Filters"}
-              onAction={() => {
-                setSelectedRole(null);
-                setSelectedCity(null);
-                setAvailableOnly(false);
-              }}
+              onAction={resetFilters}
             />
           )
         }
@@ -454,6 +452,9 @@ const styles = StyleSheet.create({
     paddingBottom: 8,
   },
   toggleTextWrap: {
+    flex: 1,
+    flexShrink: 1,
+    marginRight: 8,
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
@@ -470,6 +471,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.text.muted,
   },
   toggleLabel: {
+    flexShrink: 1,
     fontSize: Typography.size.xs,
     fontWeight: Typography.weight.semiBold,
     color: Colors.text.primary,
@@ -551,6 +553,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   crewName: {
+    flexShrink: 1,
     fontSize: Typography.size.sm,
     fontWeight: Typography.weight.bold,
     color: Colors.text.primary,

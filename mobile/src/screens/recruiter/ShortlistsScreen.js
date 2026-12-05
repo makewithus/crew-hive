@@ -159,7 +159,7 @@ export function ShortlistsScreen({ navigation, language = "en", onToggleLanguage
   const renderSavedItem = ({ item }) => (
     <Card style={styles.card}>
       <View style={styles.headerRow}>
-        <Text style={styles.listTitle}>{item.name || (isMl ? "സാങ്കേതിക വിദഗ്ദ്ധൻ" : "Technician")}</Text>
+        <Text style={[styles.listTitle, { flex: 1, marginRight: 8 }]}>{item.name || (isMl ? "സാങ്കേതിക വിദഗ്ദ്ധൻ" : "Technician")}</Text>
         <Badge
           label={String(item.primaryRole || "CREW").toUpperCase().slice(0, 14)}
           variant="amber"

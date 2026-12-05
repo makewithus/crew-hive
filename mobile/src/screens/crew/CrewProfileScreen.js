@@ -16,6 +16,7 @@ import { toast } from "../../components/common/Toast.js";
 import { ConsoleFaderIcon, MapPinIcon, ShieldCheckIcon, SettingsIcon, LogOutIcon } from "../../components/common/AvIcons.js";
 import { crewService } from "../../services/crewService.js";
 import { authService } from "../../services/authService.js";
+import { formatTravelRadius } from "../../services/mappers.js";
 import { findRoleOrSpecialisation, LAUNCH_CITIES, KERALA_DISTRICTS } from "@crew-hive/shared";
 
 export function CrewProfileScreen({ navigation, route, language, onToggleLanguage, onLogout, t }) {
@@ -72,11 +73,7 @@ export function CrewProfileScreen({ navigation, route, language, onToggleLanguag
       : rawExp;
 
   // Localize travel willingness
-  const rawTravel = profile?.travelRadius || "All Kerala Districts";
-  const travelDisplay =
-    isMl && (rawTravel === "All Kerala" || rawTravel === "All Kerala Districts")
-      ? (t ? t("crew.allKeralaDistricts", "All Kerala Districts") : "All Kerala Districts")
-      : rawTravel;
+  const travelDisplay = formatTravelRadius(profile?.travelRadius, isMl, t);
 
   const handleShareProfile = async () => {
     try {
@@ -494,15 +491,21 @@ const styles = StyleSheet.create({
   infoRow: {
     flexDirection: "row",
     justifyContent: "space-between",
+    alignItems: "flex-start",
+    gap: 12,
     paddingVertical: 8,
     borderBottomWidth: 1,
     borderBottomColor: Colors.border.subtle,
   },
   infoLabel: {
+    flex: 1,
+    flexShrink: 1,
     fontSize: Typography.size.sm,
     color: Colors.text.secondary,
   },
   infoValue: {
+    flexShrink: 0,
+    textAlign: "right",
     fontSize: Typography.size.sm,
     fontWeight: Typography.weight.semiBold,
     color: Colors.text.primary,

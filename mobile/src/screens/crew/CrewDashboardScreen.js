@@ -196,7 +196,7 @@ export function CrewDashboardScreen({ navigation, language, onToggleLanguage, t 
               title={t("crew.enhanceProfile", "Enhance Profile")}
               variant="outline"
               size="sm"
-              onPress={() => navigation.navigate("EditProfile")}
+              onPress={() => navigation.navigate("EditProfile", { profile })}
               style={{ marginTop: 10 }}
             />
           )}
@@ -302,9 +302,12 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
+    gap: 8,
     marginBottom: 8,
   },
   availStatusRow: {
+    flex: 1,
+    flexShrink: 1,
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
@@ -321,6 +324,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.text.muted,
   },
   availStatusText: {
+    flexShrink: 1,
     fontSize: Typography.size.xs,
     fontWeight: Typography.weight.bold,
     color: Colors.text.primary,

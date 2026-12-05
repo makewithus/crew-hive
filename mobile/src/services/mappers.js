@@ -93,3 +93,18 @@ export function profilePatch(u) {
   }
   return p;
 }
+
+/** Canonical backend travelWillingness enum -> localized UI label. */
+export function formatTravelRadius(raw, isMl = false, t = null) {
+  const val = String(raw || "").trim().toLowerCase();
+  if (!val || val === "kerala" || val === "all kerala" || val === "all kerala districts" || val.includes("kerala")) {
+    return isMl ? "കേരളം മുഴുവൻ" : (t ? t("crew.allKeralaDistricts", "All Kerala Districts") : "All Kerala Districts");
+  }
+  if (val === "district" || val.includes("district")) {
+    return isMl ? "ജില്ലയ്ക്കുള്ളിൽ" : "Within District";
+  }
+  if (val === "local" || val.includes("local")) {
+    return isMl ? "നഗരപരിധി മാത്രം" : "Local City Only";
+  }
+  return String(raw);
+}

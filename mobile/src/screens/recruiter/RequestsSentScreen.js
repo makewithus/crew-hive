@@ -12,6 +12,7 @@ import Card from "../../components/common/Card.js";
 import Badge from "../../components/common/Badge.js";
 import Button from "../../components/common/Button.js";
 import EmptyState from "../../components/common/EmptyState.js";
+import { toast } from "../../components/common/Toast.js";
 import { PhoneIcon, WhatsAppIcon, ClockIcon } from "../../components/common/AvIcons.js";
 import { recruiterService } from "../../services/recruiterService.js";
 
@@ -110,7 +111,7 @@ export function RequestsSentScreen({ navigation, language, onToggleLanguage, t }
       <Card style={styles.requestCard}>
         {/* Header */}
         <View style={styles.headerRow}>
-          <View style={{ flex: 1 }}>
+          <View style={{ flex: 1, marginRight: 8 }}>
             <Text style={styles.projectTitle}>{item.projectTitle}</Text>
             <Text style={styles.craftLocation}>
               {(item.role || "Technician").replace(/_/g, " ").toUpperCase()} • {item.location || (isMl ? "കേരളം" : "Kerala")}

@@ -1,36 +1,26 @@
 {
   "project_info": {
-    "project_number": "946996301316",
-    "project_id": "crewhiveindia",
-    "storage_bucket": "crewhiveindia.firebasestorage.app"
+    "project_number": "113880895686",
+    "project_id": "crewhive-app",
+    "storage_bucket": "crewhive-app.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:946996301316:android:469194dcc1d4fb41adaf51",
+        "mobilesdk_app_id": "1:113880895686:android:a75d0b57d08a1fba27c7c7",
         "android_client_info": {
           "package_name": "com.crewhive.app"
         }
       },
-      "oauth_client": [
-        {
-          "client_id": "946996301316-m9eu7kpgk9cmedo4894rssmbm1a243md.apps.googleusercontent.com",
-          "client_type": 3
-        }
-      ],
+      "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyBT3_XTu6HIqseft51sVdMM9Hp9lkFmZFw"
+          "current_key": "AIzaSyDrqnEkZvlqadUwIrH9Z6jn0GYvO6U1D00"
         }
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": [
-            {
-              "client_id": "946996301316-m9eu7kpgk9cmedo4894rssmbm1a243md.apps.googleusercontent.com",
-              "client_type": 3
-            }
-          ]
+          "other_platform_oauth_client": []
         }
       }
     }

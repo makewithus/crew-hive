@@ -8,7 +8,7 @@
  * - Day rates, visibility toggle, travel radius, bio
  */
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
   View,
@@ -19,6 +19,8 @@ import {
   TouchableOpacity,
   Image,
   ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
 } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import { Colors, Radius, Typography, Dimensions } from "../../constants/theme.js";
@@ -116,6 +118,28 @@ export function EditProfileScreen({ navigation, route, language = "en", onToggle
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [errorField, setErrorField] = useState(null);
+
+  useEffect(() => {
+    if (route?.params?.profile) return;
+    let active = true;
+    crewService.getMyProfile().then((p) => {
+      if (!active || !p) return;
+      setName((cur) => cur || p.name || "");
+      setBio((cur) => cur || p.bio || "");
+      setProfileImage((cur) => cur || p.profileImage || null);
+      setDayRate((cur) => cur || (p.dayRate ? String(p.dayRate) : ""));
+      setShowDayRate(p.showDayRate ?? true);
+      setExperience(p.experience || "2-5 years");
+      setTravelRadius(normalizeTravelRadius(p.travelRadius || p.travelWillingness));
+      const url = p.portfolioUrl || p.portfolioLinks?.instagram || p.portfolioLinks?.youtube || p.portfolioLinks?.drive || "";
+      setPortfolioUrl((cur) => cur || url);
+      if (Array.isArray(p.languages) && p.languages.length) setLanguages(p.languages);
+      if (Array.isArray(p.pastCredits)) setPastCredits(p.pastCredits);
+      if (Array.isArray(p.equipmentOwned)) setEquipmentOwned(p.equipmentOwned);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [route?.params?.profile]);
 
   const handlePickPhoto = async () => {
     try {
@@ -234,6 +258,7 @@ export function EditProfileScreen({ navigation, route, language = "en", onToggle
 
   const handleSave = async () => {
     if (!name.trim()) {
+      setErrorField("name");
       setError(t ? t("crew.enterName", "Please enter your name") : "Please enter your name");
       return;
     }
@@ -243,6 +268,7 @@ export function EditProfileScreen({ navigation, route, language = "en", onToggle
       const msg = isMl
         ? "ദയവായി https:// അല്ലെങ്കിൽ http:// ൽ തുടങ്ങുന്ന ശരിയായ ലിങ്ക് നൽകുക."
         : "Portfolio link must start with https:// or http://.";
+      setErrorField("portfolio");
       setError(msg);
       toast.warning(msg, isMl ? "ലിങ്ക് ശരിയല്ല" : "Invalid Link");
       return;
@@ -250,6 +276,7 @@ export function EditProfileScreen({ navigation, route, language = "en", onToggle
 
     setLoading(true);
     setError("");
+    setErrorField(null);
 
     try {
       await crewService.updateProfile({
@@ -273,6 +300,7 @@ export function EditProfileScreen({ navigation, route, language = "en", onToggle
       navigation.goBack();
     } catch (err) {
       const msg = err.response?.data?.error?.message || err.message || "Failed to update profile";
+      setErrorField("form");
       setError(msg);
       toast.error(msg, t ? t("common.error", "Update Failed") : "Update Failed");
     } finally {
@@ -291,7 +319,15 @@ export function EditProfileScreen({ navigation, route, language = "en", onToggle
         onToggleLanguage={onToggleLanguage}
       />
 
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+      >
+      <ScrollView
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      >
         {/* Photo Upload Section (B1) */}
         <Card style={styles.photoCard}>
           <View style={styles.photoRow}>
@@ -350,8 +386,11 @@ export function EditProfileScreen({ navigation, route, language = "en", onToggle
           label={t ? t("crew.professionalName", "Professional Name") : "Professional Name"}
           placeholder={t ? t("crew.namePlaceholder", "e.g. Rahul Nair") : "e.g. Rahul Nair"}
           value={name}
-          onChangeText={setName}
-          error={error}
+          onChangeText={(txt) => {
+            setName(txt);
+            if (errorField === "name") { setError(""); setErrorField(null); }
+          }}
+          error={errorField === "name" ? error : ""}
         />
 
         {/* Commercials Card */}
@@ -467,7 +506,7 @@ export function EditProfileScreen({ navigation, route, language = "en", onToggle
         {/* B6: Structured Past Credits & Shows */}
         <Card style={styles.card}>
           <View style={styles.cardHeaderRow}>
-            <View>
+            <View style={{ flex: 1, flexShrink: 1, marginRight: 8 }}>
               <Text style={styles.cardTitle}>
                 {isMl ? "കഴിഞ്ഞ വർക്കുകൾ & ഷോകൾ" : "Past Credits & Productions"}
               </Text>
@@ -559,7 +598,7 @@ export function EditProfileScreen({ navigation, route, language = "en", onToggle
         {/* B7: Equipment Owned */}
         <Card style={styles.card}>
           <View style={styles.cardHeaderRow}>
-            <View>
+            <View style={{ flex: 1, flexShrink: 1, marginRight: 8 }}>
               <Text style={styles.cardTitle}>
                 {isMl ? "സ്വന്തം ഉപകരണങ്ങൾ" : "Equipment Owned"}
               </Text>
@@ -669,10 +708,18 @@ export function EditProfileScreen({ navigation, route, language = "en", onToggle
             label={t ? t("crew.portfolioLabel", "Portfolio Link (Instagram / Vimeo / IMDb)") : "Portfolio Link (Instagram / Vimeo / IMDb)"}
             placeholder="https://instagram.com/..."
             value={portfolioUrl}
-            onChangeText={setPortfolioUrl}
+            onChangeText={(txt) => {
+              setPortfolioUrl(txt);
+              if (errorField === "portfolio") { setError(""); setErrorField(null); }
+            }}
             autoCapitalize="none"
+            error={errorField === "portfolio" ? error : ""}
           />
         </Card>
+
+        {error && errorField === "form" ? (
+          <Text style={styles.formError}>{error}</Text>
+        ) : null}
 
         <Button
           title={loading ? (t ? t("crew.saving", "Saving Changes...") : "Saving Changes...") : (t ? t("crew.saveProfile", "Save Profile") : "Save Profile")}
@@ -683,6 +730,7 @@ export function EditProfileScreen({ navigation, route, language = "en", onToggle
           style={styles.saveBtn}
         />
       </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
@@ -786,6 +834,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "flex-start",
+    gap: 8,
     marginBottom: 12,
   },
   cardTitle: {
@@ -916,6 +965,13 @@ const styles = StyleSheet.create({
   saveBtn: {
     marginTop: 12,
     marginBottom: 24,
+  },
+  formError: {
+    color: Colors.semantic.error,
+    fontSize: Typography.size.xs,
+    textAlign: "center",
+    marginTop: 4,
+    marginBottom: 4,
   },
 });
 

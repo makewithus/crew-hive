@@ -40,11 +40,13 @@ export function CreateRequestScreen({ navigation, route, language, onToggleLangu
     if (!projectTitle.trim()) {
       const msg = isMl ? "ദയവായി ഇവന്റിന്റെ പേര് നൽകുക" : "Please provide a project or event title";
       setError(msg);
+      toast.warning(msg, isMl ? "വിവരം വേണം" : "Required Details");
       return;
     }
     if (!startDate.trim()) {
       const msg = isMl ? "ദയവായി ആരംഭ തീയതി തിരഞ്ഞെടുക്കുക" : "Please specify the call dates";
       setError(msg);
+      toast.warning(msg, isMl ? "വിവരം വേണം" : "Required Details");
       return;
     }
 

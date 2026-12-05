@@ -5,7 +5,7 @@
 
 import React, { useState, useEffect } from "react";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { View, Text, StyleSheet, ScrollView, Share, Modal, TouchableOpacity, Image, ActivityIndicator } from "react-native";
+import { View, Text, StyleSheet, ScrollView, Share, Modal, TouchableOpacity, Image, ActivityIndicator, TextInput } from "react-native";
 import { Colors, Radius, Typography, Dimensions } from "../../constants/theme.js";
 import Header from "../../components/common/Header.js";
 import Card from "../../components/common/Card.js";
@@ -15,6 +15,7 @@ import { toast } from "../../components/common/Toast.js";
 import { confirmModal } from "../../components/common/ThemedModal.js";
 import { getCraftIcon, MapPinIcon, ShieldCheckIcon } from "../../components/common/AvIcons.js";
 import { recruiterService } from "../../services/recruiterService.js";
+import { formatTravelRadius } from "../../services/mappers.js";
 import { findRoleOrSpecialisation, LAUNCH_CITIES, KERALA_DISTRICTS } from "@crew-hive/shared";
 
 export function CrewDetailScreen({ navigation, route, currentUser, language, onToggleLanguage, t }) {
@@ -230,7 +231,7 @@ export function CrewDetailScreen({ navigation, route, currentUser, language, onT
               {t ? t("crew.travelRadius", "Travel Radius") : "Travel Radius"}
             </Text>
             <Text style={styles.rowValue}>
-              {crew.travelRadius ? (isMl && (crew.travelRadius === "All Kerala" || crew.travelRadius === "All Kerala Districts") ? (t ? t("crew.allKeralaDistricts", "All Kerala Districts") : "All Kerala Districts") : crew.travelRadius) : (t ? t("crew.allKeralaDistricts", "All Kerala Districts") : "All Kerala Districts")}
+              {formatTravelRadius(crew.travelRadius, isMl, t)}
             </Text>
           </View>
         </Card>
@@ -542,15 +543,21 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: "row",
     justifyContent: "space-between",
+    alignItems: "flex-start",
+    gap: 12,
     paddingVertical: 8,
     borderBottomWidth: 1,
     borderBottomColor: Colors.border.subtle,
   },
   rowLabel: {
+    flex: 1,
+    flexShrink: 1,
     fontSize: Typography.size.sm,
     color: Colors.text.secondary,
   },
   rowValue: {
+    flexShrink: 0,
+    textAlign: "right",
     fontSize: Typography.size.sm,
     fontWeight: Typography.weight.semiBold,
     color: Colors.text.primary,
